@@ -4,3 +4,6 @@ __pycache__/
 .venv/
 data/
 reports/
+.coverage
+coverage.xml
+.ruff_cache/

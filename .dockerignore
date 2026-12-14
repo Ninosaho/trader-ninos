@@ -5,3 +5,8 @@ tests
 __pycache__
 .pytest_cache
 .git
+.github
+docs
+.coverage
+coverage.xml
+.ruff_cache

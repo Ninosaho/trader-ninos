@@ -42,7 +42,9 @@ def _load(source: str, start: str):
 
 
 class ResearchRequest(BaseModel):
-    source: str = Field("synthetic", description="Ticker (t.ex. SPY), 'synthetic', 'synthetic:trend' eller sökväg till CSV")
+    source: str = Field(
+        "synthetic", description="Ticker (t.ex. SPY), 'synthetic', 'synthetic:trend' eller sökväg till CSV"
+    )
     start: str = "1995-01-01"
     commission_bps: float = Field(3.0, ge=0, le=100)
     slippage_bps: float = Field(5.0, ge=0, le=100)
