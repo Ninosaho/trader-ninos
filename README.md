@@ -1,136 +1,121 @@
 # Trader Ninos
 
-En plattform för kvantitativ strategiforskning i Python. Den testar handelsstrategier
-på årtionden av börsdata och avgör om ett bra resultat håller eller bara är tur.
+Det är lätt att hitta en handelsstrategi som hade gjort en rik i efterhand. Prova tillräckligt
+många inställningar på gammal börsdata, så dyker det alltid upp något som ser fantastiskt ut.
+Frågan är om det någonsin fungerade på riktigt, eller om man bara hittade mönster i brus.
 
-De flesta strategier som ser lysande ut i en backtest har egentligen bara anpassats
-till historiken (överanpassning). Trader Ninos är byggd för att avslöja det.
+Jag byggde Trader Ninos för att kunna svara på den frågan. Plattformen testar ett antal kända
+strategier på upp till 34 års börsdata och försöker aktivt bevisa att varje bra resultat bara är
+tur. Det som överlever är värt att titta närmare på. Det som inte överlever går att lägga ner direkt.
 
-## Vad plattformen gör
+*Ninos Aho, data- och systemvetenskap vid Stockholms universitet.
+Byggt med hjälp av AI (Claude) som en del av att lära mig utveckla större projekt.*
 
-1. **Hämtar data**: justerade dagskurser från Yahoo Finance, en egen CSV-fil eller
-   syntetisk testdata.
-2. **Testar 73 strategivarianter** i sju familjer: glidande medelvärden, momentum,
-   trendfilter, RSI, Bollinger, Donchian-utbrott och månadsskifteseffekten.
-3. **Räknar med realistiska kostnader**: courtage och slippage dras vid varje affär
-   (standard 3 + 5 baspunkter per sida, alltså 0,16 % tur och retur).
-4. **Delar upp datan**: de första 70 % används för att välja inställningar, de sista
-   30 % (testdata) har strategin aldrig sett.
-5. **Prövar varje variant mot fem krav** (se nedan). Bara de som klarar alla blir godkända.
-6. **Kör walk-forward**: inställningarna väljs om varje år med enbart historisk data,
-   så att man ser hur det hade gått i verkligheten.
-7. **Visar allt i en webbdashboard** med en simulerad demohandel där man spelar upp
-   historiken dag för dag.
+![Dashboarden efter en testkörning](docs/dashboard.png)
+<sub>Testkörning på syntetisk data med en inbyggd trend, där plattformen ska hitta något.
+Resultaten från riktig börsdata finns nedan.</sub>
 
-## De fem kraven
+## Vad jag kom fram till
 
-| # | Krav | Vad det skyddar mot |
+Jag körde 73 strategivarianter på tre index, alltså 219 försök totalt:
+
+| Index | Period | Godkända |
 |---|---|---|
-| 1 | Sharpe ≥ 0,5 på testdata | Strategier som bara fungerade i den data de valdes på |
-| 2 | Deflated Sharpe ≥ 0,95 | Att den bästa av många försök ser bra ut av ren tur |
-| 3 | Minst 30 affärer | Slutsatser dragna från ett fåtal affärer |
-| 4 | Permutationstest, p < 0,05 | Strategier som bara tjänar på att börsen stiger |
-| 5 | Bootstrap: 5:e percentilen av Sharpe > 0 | Resultat som beror på några få lyckliga perioder |
+| S&P 500 (SPY) | 1993–2026, 33,8 år | 0 av 73 |
+| Nasdaq 100 (QQQ) | 1999–2026, 27,7 år | 0 av 73 |
+| OMXS30 | 2008–2026, 18,0 år | 0 av 73 |
 
-Krav 4 och 5 är Monte Carlo-simuleringar och körs bara på varianter som klarat 1–3.
+**Ingen av de 219 varianterna klarade kraven.** Flera såg bra ut på den data de valdes på,
+men föll när de prövades på ny data, efter kostnader och mot slumpen.
 
-**Permutationstestet** blandar om ordningen på dagarnas avkastning i testperioden.
-Börsens genomsnittliga uppgång finns kvar men alla tidsmönster försvinner. Om strategin
-inte gör det bättre än på de blandade marknaderna har den ingen verklig timing.
+Det låter kanske som ett misslyckande, men det är precis det man förväntar sig av enkla
+strategier på stora, effektiva index. För att vara säker på att plattformen inte bara säger nej
+till allt testade jag den även på konstruerad data med ett verkligt mönster. Där godkände den
+trendstrategierna och underkände resten, som den ska.
 
-**Deflated Sharpe Ratio** (Bailey & López de Prado, 2014) räknar ut vilken Sharpekvot
-den bästa av N strategier utan fördel skulle få av ren tur, och kräver att resultatet
-ligger tydligt över det. Standardinställningen använder variansen för en strategi utan
-fördel (`dsr_variance="null"`). Alternativet `"empirical"` använder spridningen mellan
-de testade varianterna, som i originalartikeln. Det blir dock missvisande när vissa
-familjer har en verklig fördel och andra en verklig nackdel.
+## Hur den avgör om något är tur
 
-## Kom igång
+Varje variant måste klara fem saker:
 
-Kräver Python 3.10 eller senare.
+1. **Fungera på data den aldrig har sett.** Inställningarna väljs på de första 70 % av historiken
+   och prövas sedan på de sista 30 %. Kravet är en Sharpekvot på minst 0,5.
+2. **Vara bättre än den bästa av många slumpförsök.** Testar man 73 varianter kommer någon att se
+   bra ut av ren tur. Deflated Sharpe Ratio (Bailey och López de Prado, 2014) räknar ut hur bra
+   och kräver att resultatet ligger tydligt över det.
+3. **Ha gjort minst 30 affärer.** Några få lyckade affärer säger ingenting.
+4. **Slå blandade marknader.** Jag blandar om dagarna i testperioden 500 gånger. Börsen stiger
+   lika mycket men utan mönster. En strategi som bara åker med börsen klarar sig lika bra där och
+   faller på det här kravet.
+5. **Hålla i bootstrap-simuleringar.** Testperioden spelas om tusentals gånger i nya kombinationer.
+   Om resultatet hänger på ett par lyckliga år syns det här.
+
+Allt räknas efter courtage och slippage (0,16 % tur och retur som standard). Varje
+strategifamilj körs dessutom med walk-forward, där inställningarna väljs om varje år med
+bara den data som fanns då.
+
+## Strategierna
+
+Glidande medelvärden, tidsseriemomentum, trendfilter, RSI, Bollinger-band, Donchian-utbrott och
+månadsskifteseffekten. Varje strategi testas med flera inställningar, totalt 73 varianter. Alla
+köper eller står utanför; ingen blankar eller lånar.
+
+## Köra den själv
+
+Du behöver Python 3.10 eller senare.
 
 ```bash
+git clone https://github.com/Ninosaho/trader-ninos
+cd trader-ninos
 python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+.venv\Scripts\activate           # Mac/Linux: source .venv/bin/activate
 pip install -r requirements-dev.txt
-pytest                           # kör testerna
 ```
 
-### Kör forskning från kommandoraden
+Testa strategierna på ett eller flera index:
 
 ```bash
-# Ett index
-python -m trader_ninos research --source SPY --start 1993-01-01
-
-# Flera index på en gång, med sammanställning
-python -m trader_ninos research --source SPY,QQQ,^OMX --start 1993-01-01
-
-# Utan internet: syntetisk data
-python -m trader_ninos research --source synthetic
-python -m trader_ninos research --source synthetic:trend
+python -m trader_ninos research --source "SPY,QQQ,^OMX" --start 1993-01-01
 ```
 
-Rapporter sparas som JSON och Markdown i mappen `reports/`.
-
-### Starta dashboarden
+Eller starta dashboarden och öppna http://127.0.0.1:8000:
 
 ```bash
 python -m trader_ninos serve
 ```
 
-Öppna http://127.0.0.1:8000. API-dokumentationen finns på http://127.0.0.1:8000/docs.
+I dashboarden kan man också demohandla. Man väljer en strategi och ett startdatum och spelar
+sedan upp historiken dag för dag, med låtsaspengar och riktiga kostnader.
 
-### Med Docker
+Utan internet går det att köra på syntetisk data med `--source synthetic` (inget mönster) eller
+`--source synthetic:trend` (inbyggt mönster). Med Docker räcker det med `docker compose up --build`.
 
-```bash
-docker compose up --build
-```
+`pytest` kör testerna. Ett av dem kontrollerar att ingen strategi kan se in i framtiden: alla
+positioner räknas om på avklippt data och måste bli exakt desamma.
 
-## Två inbyggda kontroller
+## Hur koden hänger ihop
 
-Plattformen är bara användbar om den både avvisar brus och hittar verkliga mönster.
-Därför testas båda sakerna i `tests/test_core.py`:
+| Fil | Innehåll |
+|---|---|
+| `data.py` | Hämtar kurser från Yahoo Finance, läser CSV eller skapar syntetisk data |
+| `strategies.py` | Strategierna och deras inställningar |
+| `backtest.py` | Räknar ut avkastning dag för dag, med kostnader |
+| `metrics.py` | Sharpekvot, nedgång, Deflated Sharpe och bootstrap |
+| `research.py` | Kör allt, tillämpar de fem kraven och skriver rapporten |
+| `paper.py` | Demohandeln |
+| `api.py` | Webbservern (FastAPI) |
+| `static/index.html` | Dashboarden |
 
-- **`synthetic`**: kurser utan något förutsägbart mönster. Ingen variant får godkännas.
-- **`synthetic:trend`**: kurser med en dold trend. Trendstrategierna ska godkännas
-  medan återgångsstrategierna ska underkännas.
+## Det här gör den inte
 
-Testerna kontrollerar dessutom att ingen strategi tittar in i framtiden. Positionerna
-räknas om på avklippt data och måste bli exakt desamma som på hela serien.
+Den handlar ett instrument i taget och bara åt ett håll. Sharpekvoten räknas utan riskfri ränta.
+Permutationstestet tar bort perioder av hög och låg volatilitet, vilket kan missgynna strategier
+som bygger på just det. Demohandeln spelar upp historik och är inte kopplad till någon mäklare.
 
-## Projektstruktur
+Inget här är investeringsrådgivning.
 
-```
-trader_ninos/
-  data.py        datakällor (Yahoo Finance, CSV, syntetisk)
-  strategies.py  strategier och parametergrid
-  backtest.py    backtestmotor med kostnader
-  metrics.py     Sharpe, nedgång, PSR, Deflated Sharpe, bootstrap
-  research.py    hela forskningsflödet, krav, walk-forward, rapport
-  paper.py       simulerad demohandel
-  api.py         FastAPI-endpoints
-  static/        dashboard (HTML + JavaScript, inga externa beroenden)
-tests/           pytest
-```
+## Vad jag vill bygga vidare på
 
-## API
-
-| Metod | Sökväg | Beskrivning |
-|---|---|---|
-| GET | `/api/strategies` | Alla strategier och varianter |
-| POST | `/api/research` | Kör forskning, t.ex. `{"source": "SPY"}` |
-| GET | `/api/research/{id}` | Hämta en sparad rapport |
-| POST | `/api/paper` | Starta demokonto |
-| POST | `/api/paper/{id}/step` | Spela fram `{"days": 21}` handelsdagar |
-| GET | `/api/paper/{id}` | Demokontots läge |
-
-## Begränsningar
-
-- Endast köp-positioner (ingen blankning, ingen hävstång) och ett instrument åt gången.
-- Sharpekvoten räknas utan riskfri ränta, både för strategier och köp-och-behåll.
-- Permutationstestet tar bort volatilitetskluster, vilket kan påverka strategier som
-  bygger på volatilitet.
-- Varianterna är starkt korrelerade. Det effektiva antalet oberoende försök är därför
-  lägre än 73, vilket gör Deflated Sharpe något strängare än nödvändigt.
-- Demohandeln spelar upp historisk data. Den är inte kopplad till någon mäklare.
-- Inget här är investeringsrådgivning.
+- En strategi baserad på maskininlärning, prövad mot samma fem krav
+- Fler marknader, som svenska aktier, råvaror och krypto
+- Automatiska tester på GitHub vid varje ändring
+- Dashboarden publicerad på nätet så att den går att prova direkt
