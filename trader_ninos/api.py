@@ -106,9 +106,9 @@ def research(req: ResearchRequest):
         _reports[rep["id"]] = rep
     try:
         REPORTS.mkdir(parents=True, exist_ok=True)
-        (REPORTS / f"{rep['id']}.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1))
-        (REPORTS / f"{rep['id']}.md").write_text(report_markdown(rep))
-    except OSError:
+        (REPORTS / f"{rep['id']}.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
+        (REPORTS / f"{rep['id']}.md").write_text(report_markdown(rep), encoding="utf-8")
+    except (OSError, UnicodeError):
         pass  # att spara till disk är en bonus, inte ett krav
     return rep
 
@@ -125,7 +125,7 @@ def get_research(rid: str):
         path = REPORTS / f"{rid}.json"
         if not path.exists():
             raise HTTPException(404, "Rapporten finns inte")
-        _reports[rid] = json.loads(path.read_text())
+        _reports[rid] = json.loads(path.read_text(encoding="utf-8"))
     return _reports[rid]
 
 

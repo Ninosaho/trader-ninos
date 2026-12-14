@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 from .data import get_prices
@@ -32,6 +33,10 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--port", type=int, default=8000)
 
     a = ap.parse_args(argv)
+    # Windows-konsoler klarar inte alltid tecken som ≈; byt ut dem i stället för att krascha
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     if a.cmd == "serve":
         import uvicorn
         uvicorn.run("trader_ninos.api:app", host=a.host, port=a.port)
@@ -47,9 +52,9 @@ def main(argv: list[str] | None = None) -> None:
         print(f"\n=== {src} ===")
         close = get_prices(src, start=a.start)
         rep = run_research(close, cfg, source=src, progress=lambda m: print("…", m))
-        (out / f"{rep['id']}.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1))
+        (out / f"{rep['id']}.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
         md = report_markdown(rep)
-        (out / f"{rep['id']}.md").write_text(md)
+        (out / f"{rep['id']}.md").write_text(md, encoding="utf-8")
         print(md)
         print(f"Sparat: {out / rep['id']}.json och .md")
         totals.append((src, rep["data"], rep["summary"]))
