@@ -9,7 +9,7 @@ strategier på upp till 34 års börsdata och försöker aktivt bevisa att varje
 tur. Det som överlever är värt att titta närmare på. Det som inte överlever går att lägga ner direkt.
 
 *Ninos Aho, data- och systemvetenskap vid Stockholms universitet.
-Byggt med hjälp av AI (Claude) som en del av att lära mig utveckla större projekt.*
+Byggt genom vibe coding med Claude, som en del av att lära mig utveckla större projekt med AI.*
 
 ![Dashboarden efter en testkörning](docs/dashboard.png)
 <sub>Testkörning på syntetisk data med en inbyggd trend, där plattformen ska hitta något.
