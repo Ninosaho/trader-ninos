@@ -1,0 +1,161 @@
+"""Webb-API och dashboard. Starta med:  uvicorn trader_ninos.api:app --reload"""
+from __future__ import annotations
+
+import json
+import os
+import threading
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from . import __version__
+from .backtest import Costs
+from .data import get_prices
+from .paper import PaperAccount
+from .research import ResearchConfig, report_markdown, run_research
+from .strategies import STRATEGIES
+
+STATIC = Path(__file__).parent / "static"
+REPORTS = Path(os.environ.get("TT_REPORTS_DIR", "reports"))
+
+app = FastAPI(title="Trader Ninos", version=__version__,
+              description="Plattform för kvantitativ strategiforskning")
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+_prices: dict[str, object] = {}
+_reports: dict[str, dict] = {}
+_sessions: dict[str, PaperAccount] = {}
+_lock = threading.Lock()
+
+
+def _load(source: str, start: str):
+    key = f"{source}|{start}"
+    if key not in _prices:
+        try:
+            _prices[key] = get_prices(source, start=start)
+        except Exception as exc:
+            raise HTTPException(400, f"Kunde inte hämta data för {source}: {exc}") from exc
+    return _prices[key]
+
+
+class ResearchRequest(BaseModel):
+    source: str = Field("synthetic", description="Ticker (t.ex. SPY), 'synthetic', 'synthetic:trend' eller sökväg till CSV")
+    start: str = "1995-01-01"
+    commission_bps: float = Field(3.0, ge=0, le=100)
+    slippage_bps: float = Field(5.0, ge=0, le=100)
+    in_sample_fraction: float = Field(0.7, ge=0.3, le=0.9)
+    min_oos_sharpe: float = 0.5
+    n_permutations: int = Field(500, ge=50, le=5000)
+    strategies: list[str] | None = None
+
+
+class PaperRequest(BaseModel):
+    source: str = "synthetic"
+    start: str = "1995-01-01"
+    strategy: str
+    params: dict
+    start_date: str | None = None
+    capital: float = Field(100_000, gt=0)
+    commission_bps: float = 3.0
+    slippage_bps: float = 5.0
+
+
+class StepRequest(BaseModel):
+    days: int = Field(1, ge=1, le=100_000)
+
+
+@app.get("/")
+def index():
+    return FileResponse(STATIC / "index.html")
+
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok", "version": __version__}
+
+
+@app.get("/api/strategies")
+def strategies():
+    return [
+        {"key": s.key, "name": s.name, "description": s.description,
+         "grid": s.grid, "variants": s.variants()}
+        for s in STRATEGIES.values()
+    ]
+
+
+@app.post("/api/research")
+def research(req: ResearchRequest):
+    if req.strategies:
+        unknown = set(req.strategies) - set(STRATEGIES)
+        if unknown:
+            raise HTTPException(400, f"Okända strategier: {sorted(unknown)}")
+    close = _load(req.source, req.start)
+    cfg = ResearchConfig(
+        in_sample_fraction=req.in_sample_fraction,
+        commission_bps=req.commission_bps,
+        slippage_bps=req.slippage_bps,
+        min_oos_sharpe=req.min_oos_sharpe,
+        n_permutations=req.n_permutations,
+        strategies=req.strategies,
+    )
+    rep = run_research(close, cfg, source=req.source)
+    with _lock:
+        _reports[rep["id"]] = rep
+    try:
+        REPORTS.mkdir(parents=True, exist_ok=True)
+        (REPORTS / f"{rep['id']}.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1))
+        (REPORTS / f"{rep['id']}.md").write_text(report_markdown(rep))
+    except OSError:
+        pass  # att spara till disk är en bonus, inte ett krav
+    return rep
+
+
+@app.get("/api/research")
+def list_research():
+    return [{"id": r["id"], "created": r["created"], "source": r["source"],
+             "verdict": r["summary"]["verdict"]} for r in _reports.values()]
+
+
+@app.get("/api/research/{rid}")
+def get_research(rid: str):
+    if rid not in _reports:
+        path = REPORTS / f"{rid}.json"
+        if not path.exists():
+            raise HTTPException(404, "Rapporten finns inte")
+        _reports[rid] = json.loads(path.read_text())
+    return _reports[rid]
+
+
+@app.post("/api/paper")
+def paper_start(req: PaperRequest):
+    if req.strategy not in STRATEGIES:
+        raise HTTPException(400, f"Okänd strategi: {req.strategy}")
+    close = _load(req.source, req.start)
+    try:
+        acc = PaperAccount(close, req.strategy, req.params, req.start_date, req.capital,
+                           Costs(req.commission_bps, req.slippage_bps), source=req.source)
+    except TypeError as exc:
+        raise HTTPException(400, f"Fel parametrar för strategin: {exc}") from exc
+    with _lock:
+        _sessions[acc.id] = acc
+    return acc.state()
+
+
+@app.post("/api/paper/{sid}/step")
+def paper_step(sid: str, req: StepRequest):
+    acc = _sessions.get(sid)
+    if acc is None:
+        raise HTTPException(404, "Demokontot finns inte")
+    with _lock:
+        return acc.step(req.days)
+
+
+@app.get("/api/paper/{sid}")
+def paper_state(sid: str):
+    acc = _sessions.get(sid)
+    if acc is None:
+        raise HTTPException(404, "Demokontot finns inte")
+    return acc.state()

@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trader Ninos</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cpath d=%22M1 13 L5 8 L9 10 L15 3%22 stroke=%22%232453d6%22 stroke-width=%222%22 fill=%22none%22/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --ink: #16181d; --muted: #646b78; --line: #e3e6eb;
+    --accent: #2453d6; --good: #13804b; --bad: #c2362f; --warn: #a76a00;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { padding: 22px 28px 8px; }
+  header h1 { margin: 0; font-size: 22px; letter-spacing: -.01em; }
+  header p { margin: 2px 0 0; color: var(--muted); }
+  main { padding: 12px 28px 40px; display: grid; gap: 16px; max-width: 1280px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+  .card h2 { margin: 0 0 12px; font-size: 15px; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+  label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
+  input, select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); min-width: 0; }
+  input[type=number] { width: 90px; }
+  button { font: inherit; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+  button.ghost { background: #fff; color: var(--accent); }
+  button:disabled { opacity: .5; cursor: wait; }
+  .status { color: var(--muted); font-size: 13px; min-height: 20px; margin-top: 8px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+  .kpi { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .kpi .v { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .kpi .l { font-size: 12px; color: var(--muted); }
+  .verdict { margin: 12px 0 0; padding: 10px 12px; border-left: 3px solid var(--accent); background: #f0f4ff; border-radius: 4px; }
+  .funnel .bar { display: grid; grid-template-columns: 300px 1fr 50px; gap: 10px; align-items: center; margin: 5px 0; font-size: 13px; }
+  .funnel .track { height: 14px; background: #eef0f4; border-radius: 3px; overflow: hidden; }
+  .funnel .fill { height: 100%; background: var(--accent); }
+  .funnel .n { text-align: right; font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 500; cursor: pointer; user-select: none; position: sticky; top: 0; background: #fff; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .scroll { max-height: 460px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+  .ok { color: var(--good); } .no { color: var(--bad); } .na { color: #b4b9c2; }
+  .pos { color: var(--good); } .neg { color: var(--bad); }
+  code { font-family: var(--mono); font-size: 12px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } .funnel .bar { grid-template-columns: 1fr 1fr 40px; } }
+  svg text { font: 11px system-ui, sans-serif; fill: var(--muted); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; margin-top: 6px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 3px; margin-right: 5px; vertical-align: middle; background: var(--c); }
+  .hidden { display: none; }
+  .note { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Trader Ninos</h1>
+  <p>Testar handelsstrategier på historisk data och avgör om resultatet håller eller bara är tur.</p>
+</header>
+<main>
+  <section class="card">
+    <h2>1. Kör forskning</h2>
+    <div class="row">
+      <label>Datakälla
+        <input id="source" list="sources" value="synthetic" style="width:170px">
+        <datalist id="sources">
+          <option value="synthetic">Syntetisk utan fördel</option>
+          <option value="synthetic:trend">Syntetisk med inbyggd trend</option>
+          <option value="SPY">S&amp;P 500 (ETF)</option>
+          <option value="^OMX">OMXS30</option>
+          <option value="QQQ">Nasdaq 100 (ETF)</option>
+        </datalist>
+      </label>
+      <label>Från datum <input id="start" value="1995-01-01" style="width:110px"></label>
+      <label>Courtage (bp) <input id="comm" type="number" value="3" step="0.5" min="0"></label>
+      <label>Slippage (bp) <input id="slip" type="number" value="5" step="0.5" min="0"></label>
+      <label>Permutationer <input id="perms" type="number" value="500" step="100" min="50"></label>
+      <button id="run">Kör alla strategier</button>
+    </div>
+    <div class="status" id="rstatus"></div>
+  </section>
+
+  <section class="card hidden" id="results">
+    <h2>2. Resultat</h2>
+    <div class="kpis" id="kpis"></div>
+    <p class="verdict" id="verdict"></p>
+    <div class="grid2" style="margin-top:16px">
+      <div>
+        <h2>Tratt: hur många varianter klarar varje krav</h2>
+        <div class="funnel" id="funnel"></div>
+        <p class="note">Monte Carlo-testen körs bara på varianter som klarat de tre första kraven.</p>
+      </div>
+      <div>
+        <h2>Walk-forward: inställningar väljs om varje år med bara historisk data</h2>
+        <div id="wfchart"></div>
+      </div>
+    </div>
+    <h2 style="margin-top:18px">Strategifamiljer (walk-forward)</h2>
+    <div class="scroll" style="max-height:none"><table id="famtable"></table></div>
+    <div class="row" style="margin:18px 0 8px; justify-content:space-between">
+      <h2 style="margin:0">Alla varianter</h2>
+      <label style="flex-direction:row; display:flex; gap:6px; align-items:center"><input type="checkbox" id="onlycand"> Visa bara de som gick vidare till Monte Carlo</label>
+    </div>
+    <div class="scroll"><table id="vartable"></table></div>
+  </section>
+
+  <section class="card">
+    <h2>3. Demohandel (simulerad, inga riktiga pengar)</h2>
+    <div class="row">
+      <label>Strategi <select id="pstrat"></select></label>
+      <span id="pparams" class="row" style="gap:8px"></span>
+      <label>Startdatum <input id="pdate" placeholder="tomt = 3 år före slutet" style="width:170px"></label>
+      <label>Kapital (kr) <input id="pcap" type="number" value="100000" step="10000" style="width:110px"></label>
+      <button id="pstart">Starta demokonto</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="ghost" data-step="1" disabled>+1 dag</button>
+      <button class="ghost" data-step="21" disabled>+1 månad</button>
+      <button class="ghost" data-step="252" disabled>+1 år</button>
+      <button class="ghost" data-step="100000" disabled>Till slutet</button>
+    </div>
+    <div class="status" id="pstatus"></div>
+    <div id="paper" class="hidden">
+      <div class="kpis" id="pkpis"></div>
+      <div id="pchart" style="margin-top:12px"></div>
+      <h2 style="margin-top:12px">Senaste order</h2>
+      <div class="scroll" style="max-height:240px"><table id="orders"></table></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pct = (x, d = 1) => (x * 100).toFixed(d).replace(".", ",") + " %";
+const num = (x, d = 2) => Number(x).toFixed(d).replace(".", ",");
+const kr = (x) => Math.round(x).toLocaleString("sv-SE") + " kr";
+const COLORS = ["#16181d", "#2453d6", "#13804b", "#c2362f", "#a76a00", "#7a3fc2", "#0f8a94", "#b0447a"];
+let STRATS = [], REPORT = null, SESSION = null, sortKey = "oos", sortDir = -1;
+
+async function api(path, body) {
+  const res = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const d = data.detail;
+    throw new Error(typeof d === "string" ? d : Array.isArray(d) ? d.map(x => `${(x.loc || []).slice(-1)[0]}: ${x.msg}`).join("; ") : res.statusText);
+  }
+  return data;
+}
+
+// ---------- Linjediagram i SVG ----------
+function lineChart(el, dates, series, { log = false, height = 260 } = {}) {
+  const W = Math.max(el.clientWidth || 560, 320), H = height, L = 48, R = 10, T = 10, B = 24;
+  const names = Object.keys(series);
+  const tf = log ? Math.log : (v) => v;
+  const all = names.flatMap(n => series[n]).filter(v => v > 0 || !log);
+  let lo = Math.min(...all.map(tf)), hi = Math.max(...all.map(tf));
+  if (hi === lo) { hi += 1; lo -= 1; }
+  const n = dates.length;
+  const x = (i) => L + (W - L - R) * (n > 1 ? i / (n - 1) : 0);
+  const y = (v) => T + (H - T - B) * (1 - (tf(Math.max(v, 1e-9)) - lo) / (hi - lo));
+  let svg = `<svg width="100%" viewBox="0 0 ${W} ${H}" role="img">`;
+  for (let k = 0; k <= 4; k++) {
+    const val = log ? Math.exp(lo + (hi - lo) * k / 4) : lo + (hi - lo) * k / 4;
+    const yy = y(val);
+    svg += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#eef0f4"/>`;
+    svg += `<text x="${L - 6}" y="${yy + 4}" text-anchor="end">${val >= 1000 ? Math.round(val / 1000) + "k" : num(val, val < 10 ? 2 : 0)}</text>`;
+  }
+  let lastYear = null;
+  const y0 = +dates[0].slice(0, 4), every = Math.max(1, Math.ceil((+dates[n - 1].slice(0, 4) - y0) / 8));
+  dates.forEach((d, i) => {
+    const yr = d.slice(0, 4);
+    if (yr !== lastYear) {
+      if (lastYear !== null && (+yr - y0) % every === 0) svg += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${yr}</text>`;
+      lastYear = yr;
+    }
+  });
+  names.forEach((name, k) => {
+    const pts = series[name].map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+    svg += `<polyline fill="none" stroke="${COLORS[k % COLORS.length]}" stroke-width="${k === 0 ? 2 : 1.4}" points="${pts}"/>`;
+  });
+  svg += `</svg><div class="legend">${names.map((nm, k) => `<span style="--c:${COLORS[k % COLORS.length]}">${esc(nm)}</span>`).join("")}</div>`;
+  el.innerHTML = svg;
+}
+
+// ---------- Forskning ----------
+$("#run").onclick = async () => {
+  const btn = $("#run"); btn.disabled = true;
+  $("#rstatus").textContent = "Kör… hämtar data, testar alla varianter och kör Monte Carlo. Det kan ta en minut.";
+  try {
+    REPORT = await api("/api/research", {
+      source: $("#source").value.trim(), start: $("#start").value.trim(),
+      commission_bps: +$("#comm").value, slippage_bps: +$("#slip").value, n_permutations: +$("#perms").value,
+    });
+    $("#rstatus").textContent = `Klart på ${num(REPORT.runtime_seconds, 1)} s. Rapporten sparades som reports/${REPORT.id}.json`;
+    renderReport();
+  } catch (e) { $("#rstatus").textContent = "Fel: " + e.message; }
+  btn.disabled = false;
+};
+
+function renderReport() {
+  const r = REPORT, s = r.summary, sb = r.selection_bias;
+  $("#results").classList.remove("hidden");
+  $("#kpis").innerHTML = [
+    [s.n_variants, "testade varianter"],
+    [s.n_passed, "klarade alla krav"],
+    [`${num(sb.best_in_sample.in_sample_sharpe)} → ${num(sb.best_in_sample.out_of_sample_sharpe)}`, "bästa i efterhand: Sharpe träning → test"],
+    [num(sb.expected_max_sharpe_by_luck), `väntad bästa Sharpe av ren tur (${sb.n_trials} försök)`],
+    [num(r.benchmark.out_of_sample.sharpe), "köp och behåll, Sharpe på testdata"],
+    [`${r.data.start.slice(0, 4)}–${r.data.end.slice(0, 4)}`, `${esc(r.source)}, testdata från ${r.data.split_date}`],
+  ].map(([v, l]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
+  $("#verdict").textContent = s.verdict;
+
+  const total = s.n_variants || 1;
+  $("#funnel").innerHTML = [{ label: "Testade", remaining: s.n_variants }, ...s.funnel].map(f =>
+    `<div class="bar"><span>${esc(f.label)}</span><div class="track"><div class="fill" style="width:${100 * f.remaining / total}%"></div></div><span class="n">${f.remaining}</span></div>`).join("");
+
+  const names = Object.keys(r.curves);
+  if (names.length) {
+    const dates = r.curves[names[0]][0];
+    const series = Object.fromEntries(names.map(n => [n, r.curves[n][1]]));
+    lineChart($("#wfchart"), dates, series, { log: true });
+  }
+
+  $("#famtable").innerHTML = `<tr><th>Strategi</th><th class="num">Varianter</th><th class="num">Sharpe</th><th class="num">Årlig avk.</th><th class="num">Max nedgång</th><th class="num">Köp och behåll Sharpe</th><th>Slår köp och behåll</th><th class="num">Godkända varianter</th></tr>` +
+    r.families.map(f => `<tr><td title="${esc(f.description)}">${esc(f.name)}</td><td class="num">${f.n_variants}</td><td class="num">${num(f.walk_forward.sharpe)}</td><td class="num">${pct(f.walk_forward.cagr)}</td><td class="num neg">${pct(f.walk_forward.max_drawdown)}</td><td class="num">${num(f.buy_hold_same_period.sharpe)}</td><td class="${f.beats_buy_hold ? "ok" : "no"}">${f.beats_buy_hold ? "Ja" : "Nej"}</td><td class="num">${f.passed_variants}</td></tr>`).join("");
+  renderVariants();
+}
+
+const gateIcon = (g) => g === true ? '<span class="ok">✓</span>' : g === false ? '<span class="no">✗</span>' : '<span class="na">–</span>';
+const COLS = [
+  ["id", "Variant", v => `<code>${esc(v.id)}</code>`, v => v.id],
+  ["is", "Sharpe träning", v => num(v.in_sample.sharpe), v => v.in_sample.sharpe, 1],
+  ["oos", "Sharpe test", v => num(v.out_of_sample.sharpe), v => v.out_of_sample.sharpe, 1],
+  ["cagr", "Årlig avk. test", v => pct(v.out_of_sample.cagr), v => v.out_of_sample.cagr, 1],
+  ["dd", "Max nedgång test", v => pct(v.out_of_sample.max_drawdown), v => v.out_of_sample.max_drawdown, 1],
+  ["dsr", "Deflated Sharpe", v => num(v.dsr, 3), v => v.dsr, 1],
+  ["trades", "Affärer", v => v.trades, v => v.trades, 1],
+  ["p", "p-värde", v => v.p_value == null ? "–" : num(v.p_value, 3), v => v.p_value ?? 2, 1],
+  ["gates", "Krav 1–5", v => ["oos", "dsr", "trades", "permutation", "bootstrap"].map(g => gateIcon(v.gates[g])).join(" "), v => +v.passed],
+  ["demo", "", v => `<button class="ghost" style="padding:2px 8px" data-demo="${esc(v.id)}">Demohandla</button>`, null],
+];
+function renderVariants() {
+  let rows = REPORT.variants.slice();
+  if ($("#onlycand").checked) rows = rows.filter(v => v.p_value != null);
+  const col = COLS.find(c => c[0] === sortKey);
+  rows.sort((a, b) => { const x = col[3](a), y = col[3](b); return (x > y ? 1 : x < y ? -1 : 0) * sortDir; });
+  $("#vartable").innerHTML = `<tr>${COLS.map(c => `<th class="${c[4] ? "num" : ""}" data-sort="${c[3] ? c[0] : ""}">${c[1]}${c[0] === sortKey ? (sortDir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr>` +
+    rows.map(v => `<tr>${COLS.map(c => `<td class="${c[4] ? "num" : ""}">${c[2](v)}</td>`).join("")}</tr>`).join("");
+}
+$("#onlycand").onchange = () => REPORT && renderVariants();
+$("#vartable").onclick = (e) => {
+  const th = e.target.closest("th[data-sort]");
+  if (th && th.dataset.sort) { const k = th.dataset.sort; sortDir = k === sortKey ? -sortDir : -1; sortKey = k; renderVariants(); return; }
+  const b = e.target.closest("button[data-demo]");
+  if (b) {
+    const v = REPORT.variants.find(x => x.id === b.dataset.demo);
+    $("#pstrat").value = v.strategy; renderParamInputs(v.params);
+    $("#pstrat").scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+};
+
+// ---------- Demohandel ----------
+function renderParamInputs(values) {
+  const s = STRATS.find(x => x.key === $("#pstrat").value);
+  $("#pparams").innerHTML = Object.entries(s.grid).map(([k, opts]) =>
+    `<label>${esc(k)}<select data-param="${esc(k)}">${opts.map(o => `<option ${values && values[k] == o ? "selected" : ""}>${o}</option>`).join("")}</select></label>`).join("");
+}
+$("#pstrat").onchange = () => renderParamInputs();
+
+function pBody() {
+  const params = {};
+  document.querySelectorAll("#pparams [data-param]").forEach(el => params[el.dataset.param] = Number(el.value));
+  return {
+    source: $("#source").value.trim(), start: $("#start").value.trim(),
+    strategy: $("#pstrat").value, params, start_date: $("#pdate").value.trim() || null,
+    capital: +$("#pcap").value, commission_bps: +$("#comm").value, slippage_bps: +$("#slip").value,
+  };
+}
+$("#pstart").onclick = async () => {
+  $("#pstatus").textContent = "Startar…";
+  try { SESSION = await api("/api/paper", pBody()); renderPaper(); $("#pstatus").textContent = ""; }
+  catch (e) { $("#pstatus").textContent = "Fel: " + e.message; }
+};
+document.querySelectorAll("[data-step]").forEach(b => b.onclick = async () => {
+  try { SESSION = await api(`/api/paper/${SESSION.id}/step`, { days: +b.dataset.step }); renderPaper(); }
+  catch (e) { $("#pstatus").textContent = "Fel: " + e.message; }
+});
+function renderPaper() {
+  const s = SESSION;
+  $("#paper").classList.remove("hidden");
+  document.querySelectorAll("[data-step]").forEach(b => b.disabled = s.done);
+  const diff = s.return_pct - s.buy_hold_return_pct;
+  $("#pkpis").innerHTML = [
+    [s.date, s.done ? "slut på data" : `dag i simuleringen (start ${s.start_date})`],
+    [kr(s.equity), "kontots värde"],
+    [`<span class="${s.return_pct >= 0 ? "pos" : "neg"}">${num(s.return_pct, 1)} %</span>`, "avkastning sedan start"],
+    [`<span class="${diff >= 0 ? "pos" : "neg"}">${diff >= 0 ? "+" : ""}${num(diff, 1)} p.e.</span>`, `mot köp och behåll (${num(s.buy_hold_return_pct, 1)} %)`],
+    [s.signal, `${num(s.shares, s.shares % 1 ? 2 : 0)} aktier à ${num(s.price)}`],
+    [kr(s.paid_costs), `courtage + slippage, ${s.n_orders} order`],
+  ].map(([v, l]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
+  lineChart($("#pchart"), s.history.dates, { "Köp och behåll": s.history.buy_hold, [s.strategy_name]: s.history.equity }, { height: 220 });
+  $("#orders").innerHTML = `<tr><th>Datum</th><th>Order</th><th class="num">Antal</th><th class="num">Pris</th><th class="num">Courtage</th></tr>` +
+    (s.orders.length ? s.orders.map(o => `<tr><td>${o.date}</td><td class="${o.side === "KÖP" ? "ok" : "no"}">${o.side}</td><td class="num">${num(o.qty, o.qty % 1 ? 2 : 0)}</td><td class="num">${num(o.price)}</td><td class="num">${num(o.fee)}</td></tr>`).join("")
+      : `<tr><td colspan="5" class="na">Inga order ännu</td></tr>`);
+}
+
+(async () => {
+  STRATS = await api("/api/strategies");
+  $("#pstrat").innerHTML = STRATS.map(s => `<option value="${s.key}">${esc(s.name)}</option>`).join("");
+  renderParamInputs();
+})();
+</script>
+</body>
+</html>
