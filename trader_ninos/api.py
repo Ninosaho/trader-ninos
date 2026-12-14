@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 from pathlib import Path
 
@@ -25,17 +26,35 @@ app = FastAPI(title="Trader Ninos", version=__version__,
               description="Plattform för kvantitativ strategiforskning")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
+# TN_PUBLIC=1 när appen körs öppet på nätet: då stängs egna CSV-filer av
+# och de tyngsta inställningarna begränsas.
+PUBLIC = os.environ.get("TN_PUBLIC") == "1"
+MAX_ITEMS = 100  # max antal sparade dataserier, rapporter och demokonton i minnet
+SOURCE_RE = re.compile(r"synthetic(:\w+)?|[A-Za-z0-9^.=\-]{1,20}")
+ID_RE = re.compile(r"[A-Za-z0-9_\-]{1,64}")
+
 _prices: dict[str, object] = {}
 _reports: dict[str, dict] = {}
 _sessions: dict[str, PaperAccount] = {}
 _lock = threading.Lock()
 
 
+def _remember(store: dict, key: str, value) -> None:
+    """Spara i minnet men släng det äldsta när det blir för många, så att minnet inte tar slut."""
+    with _lock:
+        store[key] = value
+        while len(store) > MAX_ITEMS:
+            store.pop(next(iter(store)))
+
+
 def _load(source: str, start: str):
+    is_csv = source.strip().lower().endswith(".csv")
+    if not SOURCE_RE.fullmatch(source.strip()) and not (is_csv and not PUBLIC):
+        raise HTTPException(400, "Ange en ticker (t.ex. SPY eller ^OMX) eller 'synthetic'")
     key = f"{source}|{start}"
     if key not in _prices:
         try:
-            _prices[key] = get_prices(source, start=start)
+            _remember(_prices, key, get_prices(source, start=start))
         except Exception as exc:
             raise HTTPException(400, f"Kunde inte hämta data för {source}: {exc}") from exc
     return _prices[key]
@@ -100,12 +119,11 @@ def research(req: ResearchRequest):
         commission_bps=req.commission_bps,
         slippage_bps=req.slippage_bps,
         min_oos_sharpe=req.min_oos_sharpe,
-        n_permutations=req.n_permutations,
+        n_permutations=min(req.n_permutations, 1000) if PUBLIC else req.n_permutations,
         strategies=req.strategies,
     )
     rep = run_research(close, cfg, source=req.source)
-    with _lock:
-        _reports[rep["id"]] = rep
+    _remember(_reports, rep["id"], rep)
     try:
         REPORTS.mkdir(parents=True, exist_ok=True)
         (REPORTS / f"{rep['id']}.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -123,6 +141,8 @@ def list_research():
 
 @app.get("/api/research/{rid}")
 def get_research(rid: str):
+    if not ID_RE.fullmatch(rid):
+        raise HTTPException(404, "Rapporten finns inte")
     if rid not in _reports:
         path = REPORTS / f"{rid}.json"
         if not path.exists():
@@ -141,8 +161,7 @@ def paper_start(req: PaperRequest):
                            Costs(req.commission_bps, req.slippage_bps), source=req.source)
     except TypeError as exc:
         raise HTTPException(400, f"Fel parametrar för strategin: {exc}") from exc
-    with _lock:
-        _sessions[acc.id] = acc
+    _remember(_sessions, acc.id, acc)
     return acc.state()
 
 

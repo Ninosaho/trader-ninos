@@ -114,7 +114,9 @@ Varje ändring går genom en pipeline i GitHub Actions innan den hamnar på `mai
 - **CI** (`.github/workflows/ci.yml`): kodgranskning med ruff, alla tester på Python 3.10 och 3.12
   med täckningsgrad, och ett röktest där Docker-imagen byggs, startas och måste svara på `/api/health`.
 - **CD** (`.github/workflows/release.yml`): när jag taggar en version (`git tag v0.2.0 && git push --tags`)
-  körs testerna igen, imagen publiceras till `ghcr.io/ninosaho/trader-ninos` och en release skapas.
+  körs testerna igen, imagen publiceras till `ghcr.io/ninosaho/trader-ninos`, en release skapas och
+  den nya versionen driftsätts automatiskt på Render. Pipelinen väntar tills den publika demon svarar
+  med rätt versionsnummer.
 - **Dependabot** föreslår uppdateringar av beroenden, och varje förslag går genom samma pipeline.
 - **pre-commit** kör ruff lokalt innan varje commit (`pip install pre-commit && pre-commit install`).
 
