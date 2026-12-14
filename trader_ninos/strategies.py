@@ -8,8 +8,8 @@ till och med den dagen. Det kontrolleras i tests/test_strategies.py.
 from __future__ import annotations
 
 import itertools
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable
 
 import numpy as np
 import pandas as pd
@@ -94,7 +94,7 @@ class Strategy:
 
     def variants(self) -> list[dict]:
         keys = list(self.grid)
-        combos = (dict(zip(keys, vals)) for vals in itertools.product(*self.grid.values()))
+        combos = (dict(zip(keys, vals, strict=True)) for vals in itertools.product(*self.grid.values()))
         return [c for c in combos if self.valid(c)]
 
     def positions(self, close: pd.Series, **params) -> pd.Series:

@@ -12,4 +12,7 @@ RUN useradd --create-home ninos && mkdir -p data reports && chown -R ninos /app
 USER ninos
 
 EXPOSE 8000
+# Docker (och t.ex. Kubernetes) kan se om appen lever, inte bara om processen körs
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=4)"
 CMD ["uvicorn", "trader_ninos.api:app", "--host", "0.0.0.0", "--port", "8000"]

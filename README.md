@@ -1,5 +1,7 @@
 # Trader Ninos
 
+[![CI](https://github.com/Ninosaho/trader-ninos/actions/workflows/ci.yml/badge.svg)](https://github.com/Ninosaho/trader-ninos/actions/workflows/ci.yml)
+
 Det är lätt att hitta en handelsstrategi som hade gjort en rik i efterhand. Prova tillräckligt
 många inställningar på gammal börsdata, så dyker det alltid upp något som ser fantastiskt ut.
 Frågan är om det någonsin fungerade på riktigt, eller om man bara hittade mönster i brus.
@@ -105,6 +107,20 @@ positioner räknas om på avklippt data och måste bli exakt desamma.
 | `api.py` | Webbservern (FastAPI) |
 | `static/index.html` | Dashboarden |
 
+## Tester och leverans (CI/CD)
+
+Varje ändring går genom en pipeline i GitHub Actions innan den hamnar på `main`:
+
+- **CI** (`.github/workflows/ci.yml`): kodgranskning med ruff, alla tester på Python 3.10 och 3.12
+  med täckningsgrad, och ett röktest där Docker-imagen byggs, startas och måste svara på `/api/health`.
+- **CD** (`.github/workflows/release.yml`): när jag taggar en version (`git tag v0.2.0 && git push --tags`)
+  körs testerna igen, imagen publiceras till `ghcr.io/ninosaho/trader-ninos` och en release skapas.
+- **Dependabot** föreslår uppdateringar av beroenden, och varje förslag går genom samma pipeline.
+- **pre-commit** kör ruff lokalt innan varje commit (`pip install pre-commit && pre-commit install`).
+
+Den färdiga imagen går att köra direkt: `docker run -p 8000:8000 ghcr.io/ninosaho/trader-ninos:latest`.
+Mer om hur pipelinen är uppbyggd finns i [docs/ci-cd.md](docs/ci-cd.md).
+
 ## Det här gör den inte
 
 Den handlar ett instrument i taget och bara åt ett håll. Sharpekvoten räknas utan riskfri ränta.
@@ -117,5 +133,4 @@ Inget här är investeringsrådgivning.
 
 - En strategi baserad på maskininlärning, prövad mot samma fem krav
 - Fler marknader, som svenska aktier, råvaror och krypto
-- Automatiska tester på GitHub vid varje ändring
 - Dashboarden publicerad på nätet så att den går att prova direkt
