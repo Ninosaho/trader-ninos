@@ -29,3 +29,25 @@ def test_research_and_paper_flow(tmp_path, monkeypatch):
 def test_bad_input():
     assert client.post("/api/paper", json={"strategy": "finns_inte", "params": {}}).status_code == 400
     assert client.get("/api/paper/okand").status_code == 404
+
+
+def test_rejects_unsafe_sources_and_ids():
+    # Sökvägar och konstiga tecken ska stoppas innan något läses från disk eller nätet
+    for bad in ["../../etc/passwd", "a b c", "x" * 50]:
+        assert client.post("/api/research", json={"source": bad}).status_code == 400
+    assert client.get("/api/research/inte.giltig").status_code == 404
+
+
+def test_public_mode_blocks_csv(monkeypatch):
+    monkeypatch.setattr("trader_ninos.api.PUBLIC", True)
+    assert client.post("/api/research", json={"source": "data/egen.csv"}).status_code == 400
+
+
+def test_memory_is_capped(monkeypatch):
+    from trader_ninos import api
+
+    monkeypatch.setattr(api, "MAX_ITEMS", 3)
+    store: dict = {}
+    for i in range(10):
+        api._remember(store, str(i), i)
+    assert list(store) == ["7", "8", "9"]

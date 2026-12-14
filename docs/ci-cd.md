@@ -21,6 +21,9 @@ varje del finns.
         │
         ▼
   git tag v0.2.0 ───────► Release: tester → image till ghcr.io → GitHub-release
+                                                  │
+                                                  ▼
+                                   driftsättning på Render → väntar på rätt version
 ```
 
 ## Delarna
@@ -45,6 +48,24 @@ versionstagg som `v0.2.0` startar `release.yml`, som:
 3. publicerar den till GitHub Container Registry med det inbyggda `GITHUB_TOKEN` (inga lösenord i koden),
 4. skapar en release på GitHub med automatiska release notes.
 
+**Driftsättning (deploy)** sker i sista jobbet i `release.yml`. Render kör samma image som
+publicerades till ghcr.io. Jobbet anropar Renders *deploy hook* med den nya versionens tagg och
+frågar sedan `/api/health` var 15:e sekund tills demon svarar med det nya versionsnumret. Svarar
+den inte inom tio minuter blir jobbet rött. Att släppa en version betyder alltså att den faktiskt
+körs ute på nätet, inte bara att en fil har byggts.
+
+Två saker måste stämma för att det ska fungera:
+- Taggen och `__version__` i `trader_ninos/__init__.py` måste vara samma. Release-flödet stoppar
+  direkt om de skiljer sig, annars skulle kontrollen efter driftsättningen aldrig bli grön.
+- Hemligheten `RENDER_DEPLOY_HOOK_URL` och variabeln `APP_URL` måste finnas under
+  *Settings → Secrets and variables → Actions*. Deploy hooken är en hemlighet, eftersom vem som
+  helst som har den kan starta en driftsättning.
+
+**Publikt läge.** På Render körs appen med `TN_PUBLIC=1`. Då går det inte att läsa egna CSV-filer
+från servern, källor och id:n kontrolleras mot en vitlista innan något läses, de tyngsta
+inställningarna begränsas och minnet rensar gamla rapporter och demokonton. Allt som är öppet mot
+nätet ska utgå från att någon skickar konstig indata.
+
 **Branch protection** på `main` gör att ingen, inte heller jag, kan pusha direkt. Allt går via
 pull request och CI måste vara grön. Det ställs in under *Settings → Branches* på GitHub.
 
@@ -63,5 +84,5 @@ pytest --cov=trader_ninos        # tester med täckningsgrad
 docker build -t trader-ninos .   # samma image som i CI
 pre-commit install               # kör ruff automatiskt före varje commit
 
-git tag v0.2.0 && git push origin v0.2.0   # släpp en ny version
+git tag v0.2.0 && git push origin v0.2.0   # släpp en ny version (ändra __version__ först)
 ```

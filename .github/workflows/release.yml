@@ -1,5 +1,6 @@
 # CD: när en versionstagg (t.ex. v0.2.0) pushas testas koden, Docker-imagen byggs och
-# publiceras till GitHub Container Registry (ghcr.io) och en release skapas på GitHub.
+# publiceras till GitHub Container Registry (ghcr.io), en release skapas på GitHub och
+# den nya versionen driftsätts på Render (den publika demon).
 name: Release
 
 on:
@@ -20,6 +21,13 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: requirements*.txt
+      - name: Kontrollera att taggen matchar versionen i koden
+        run: |
+          CODE=$(python -c "import re; print(re.search(r'__version__ = \"(.+)\"', open('trader_ninos/__init__.py').read())[1])")
+          if [ "v$CODE" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Taggen är $GITHUB_REF_NAME men __version__ i koden är $CODE. Uppdatera trader_ninos/__init__.py först."
+            exit 1
+          fi
       - run: pip install -r requirements-dev.txt
       - run: ruff check .
       - run: pytest
@@ -63,3 +71,40 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
+
+  deploy:
+    name: Driftsätt på Render
+    needs: publish
+    runs-on: ubuntu-latest
+    # "production" syns under Deployments på repots startsida, med länk till demon
+    environment:
+      name: production
+      url: ${{ vars.APP_URL }}
+    steps:
+      - name: Be Render hämta den nya imagen
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          IMAGE: ghcr.io/${{ github.repository }}:${{ github.ref_name }}
+        run: |
+          if [ -z "$DEPLOY_HOOK" ]; then
+            echo "::warning::RENDER_DEPLOY_HOOK_URL saknas, hoppar över driftsättningen"; exit 0
+          fi
+          # Imagenamnet måste vara med små bokstäver och URL-kodat, t.ex. v0.2.0 -> 0.2.0
+          IMAGE=$(echo "${IMAGE%:*}" | tr '[:upper:]' '[:lower:]'):${GITHUB_REF_NAME#v}
+          ENCODED=$(python3 -c "import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=''))" "$IMAGE")
+          curl -fsS -X POST "${DEPLOY_HOOK}&imgURL=${ENCODED}"
+          echo "Driftsätter $IMAGE"
+
+      - name: Vänta tills den nya versionen svarar
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          if [ -z "$APP_URL" ]; then echo "APP_URL saknas, hoppar över kontrollen"; exit 0; fi
+          WANT="${GITHUB_REF_NAME#v}"
+          for i in $(seq 1 40); do
+            GOT=$(curl -fsS "$APP_URL/api/health" | python3 -c "import sys, json; print(json.load(sys.stdin)['version'])" || true)
+            echo "Försök $i: version '$GOT', väntar på '$WANT'"
+            [ "$GOT" = "$WANT" ] && exit 0
+            sleep 15
+          done
+          echo "::error::Den publika demon svarar inte med version $WANT"; exit 1

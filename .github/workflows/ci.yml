@@ -61,8 +61,9 @@ jobs:
       - name: Bygg imagen
         run: docker build -t trader-ninos:ci .
       - name: Starta containern och vänta på /api/health
+        # PORT=10000 som på Render, för att se att appen följer PORT-variabeln
         run: |
-          docker run -d --name app -p 8000:8000 trader-ninos:ci
+          docker run -d --name app -e PORT=10000 -e TN_PUBLIC=1 -p 8000:10000 trader-ninos:ci
           for i in $(seq 1 30); do
             if curl -fsS http://localhost:8000/api/health; then
               echo; echo "Containern svarar"; exit 0
