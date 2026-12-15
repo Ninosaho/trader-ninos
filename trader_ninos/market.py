@@ -177,6 +177,7 @@ def _computed_metrics(yf, ticker: str, price: float | None, errors: list[str]) -
     except Exception as exc:
         errors.append(_short_error("rapporter", exc))
         return out
+    shares = ni_ttm = None
     try:
         q = t.quarterly_income_stmt
         eps = _row(q, "Diluted EPS", "Basic EPS")
@@ -186,27 +187,55 @@ def _computed_metrics(yf, ticker: str, price: float | None, errors: list[str]) -
                 out["trailingPE"] = price / ttm
         rev = _row(q, "Total Revenue", "Operating Revenue")
         ni = _row(q, "Net Income Common Stockholders", "Net Income")
-        if rev is not None and ni is not None and len(rev) >= 4 and len(ni) >= 4 and rev.iloc[:4].sum() > 0:
-            margin = float(ni.iloc[:4].sum() / rev.iloc[:4].sum())
+        if ni is not None and len(ni) >= 4:
+            ni_ttm = float(ni.iloc[:4].sum())
+        if rev is not None and ni_ttm is not None and len(rev) >= 4 and rev.iloc[:4].sum() > 0:
+            margin = ni_ttm / float(rev.iloc[:4].sum())
             if -5 < margin < 1:
                 out["profitMargins"] = margin
         if rev is not None and len(rev) >= 5 and rev.iloc[4] > 0:
             gap = (rev.index[0] - rev.index[4]).days  # samma kvartal ett år tidigare
             if 330 <= gap <= 400:
                 out["revenueGrowth"] = float(rev.iloc[0] / rev.iloc[4] - 1)
-        shares = _row(q, "Diluted Average Shares", "Basic Average Shares")
-        if shares is not None and price:
-            out["marketCap"] = price * float(shares.iloc[0])
+        avg = _row(q, "Diluted Average Shares", "Basic Average Shares")
+        if avg is not None:
+            shares = float(avg.iloc[0])
+        missing = []
+        if eps is None or len(eps) < 4:
+            missing.append("vinst per aktie")
+        if avg is None:
+            missing.append("antal aktier")
+        if missing and q is not None and not q.empty:
+            errors.append(f"kvartalsrapporter ({q.shape[1]} kvartal) saknar: {', '.join(missing)}")
     except Exception as exc:
         errors.append(_short_error("rapporter", exc))
+    equity = None
     try:
-        equity = _row(t.quarterly_balance_sheet, "Stockholders Equity", "Common Stock Equity")
-        if equity is not None and equity.iloc[0] > 0 and out.get("marketCap"):
-            pb = out["marketCap"] / float(equity.iloc[0])
-            if 0.05 <= pb <= 500:
-                out["priceToBook"] = pb
+        bs = t.quarterly_balance_sheet
+        eq = _row(bs, "Stockholders Equity", "Common Stock Equity")
+        equity = float(eq.iloc[0]) if eq is not None else None
+        if shares is None:  # reserv 1: antal aktier enligt balansräkningen
+            sh = _row(bs, "Ordinary Shares Number", "Share Issued")
+            shares = float(sh.iloc[0]) if sh is not None else None
     except Exception as exc:
         errors.append(_short_error("balansräkning", exc))
+    if shares is None:
+        try:  # reserv 2: Yahoos tidsserie över utestående aktier
+            sh = t.get_shares_full(start=(pd.Timestamp.now() - pd.Timedelta(days=550)).strftime("%Y-%m-%d"))
+            if sh is not None and len(sh.dropna()):
+                shares = float(sh.dropna().iloc[-1])
+        except Exception as exc:
+            errors.append(_short_error("antal aktier", exc))
+    if shares and price:
+        out["marketCap"] = price * shares
+        if "trailingPE" not in out and ni_ttm and ni_ttm > 0:  # P/E = börsvärde / vinst senaste året
+            pe = out["marketCap"] / ni_ttm
+            if 1 <= pe <= 1000:
+                out["trailingPE"] = pe
+        if equity and equity > 0:
+            pb = out["marketCap"] / equity
+            if 0.05 <= pb <= 500:
+                out["priceToBook"] = pb
     try:
         div = t.dividends
         if price and div is not None:
