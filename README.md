@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/Ninosaho/trader-ninos/actions/workflows/ci.yml/badge.svg)](https://github.com/Ninosaho/trader-ninos/actions/workflows/ci.yml)
 
+**Prova demon:** [trader-ninos.onrender.com](https://trader-ninos.onrender.com) (första besöket kan ta en minut medan servern vaknar)
+
 Det är lätt att hitta en handelsstrategi som hade gjort en rik i efterhand. Prova tillräckligt
 många inställningar på gammal börsdata, så dyker det alltid upp något som ser fantastiskt ut.
 Frågan är om det någonsin fungerade på riktigt, eller om man bara hittade mönster i brus.
@@ -135,4 +137,4 @@ Inget här är investeringsrådgivning.
 
 - En strategi baserad på maskininlärning, prövad mot samma fem krav
 - Fler marknader, som svenska aktier, råvaror och krypto
-- Dashboarden publicerad på nätet så att den går att prova direkt
+
