@@ -93,6 +93,11 @@ börsvärde och direktavkastning, och kan jämföra med upp till fem andra aktie
 Därifrån kan man testa alla strategier på just den aktien och demohandla: välja en strategi och
 ett startdatum och spela upp historiken dag för dag, med låtsaspengar och riktiga kostnader.
 
+Under **Mina aktier** lägger man in de aktier man äger eller bevakar, med antal och inköpspris, och
+ser värde, resultat och de senaste nyheterna om dem samlat. Listan sparas bara i den egna
+webbläsaren. När Yahoo inte lämnar ut färdiga nyckeltal räknar plattformen fram P/E, börsvärde,
+direktavkastning, beta och marginaler själv ur kvartalsrapporter, utdelningar och kurser.
+
 Utan internet går det att köra på syntetisk data med `--source synthetic` (inget mönster) eller
 `--source synthetic:trend` (inbyggt mönster). Med Docker räcker det med `docker compose up --build`.
 
@@ -104,14 +109,14 @@ positioner räknas om på avklippt data och måste bli exakt desamma.
 | Fil | Innehåll |
 |---|---|
 | `data.py` | Hämtar kurser från Yahoo Finance, läser CSV eller skapar syntetisk data |
-| `market.py` | Aktiesök och nyckeltal från Yahoo Finance, med en inbyggd lista som reserv |
+| `market.py` | Aktiesök, nyheter och nyckeltal från Yahoo Finance, med egna uträkningar och reservvägar |
 | `strategies.py` | Strategierna och deras inställningar |
 | `backtest.py` | Räknar ut avkastning dag för dag, med kostnader |
 | `metrics.py` | Sharpekvot, nedgång, Deflated Sharpe och bootstrap |
 | `research.py` | Kör allt, tillämpar de fem kraven och skriver rapporten |
 | `paper.py` | Demohandeln |
 | `api.py` | Webbservern (FastAPI) |
-| `static/index.html` | Dashboarden: sök, kursgraf, nyckeltal, strategilabb och demohandel |
+| `static/index.html` | Dashboarden: sök, kursgraf, nyckeltal, nyheter, Mina aktier, strategilabb och demohandel |
 
 ## Tester och leverans (CI/CD)
 

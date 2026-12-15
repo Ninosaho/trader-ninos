@@ -151,3 +151,36 @@ def test_market_cap_and_pe_without_eps_rows(monkeypatch):
     assert abs(s["pe"] - 240e9 / 170e9) < 1e-9  # börsvärde / vinst senaste fyra kvartalen
     assert abs(s["price_to_book"] - 24) < 1e-9
     assert "saknar: vinst per aktie, antal aktier" in s["error"]
+
+
+def test_news_handles_both_yahoo_formats(monkeypatch):
+    new_style = {"content": {"title": "Nvidia släpper nytt chip", "pubDate": "2026-12-15T14:00:00Z",
+                             "provider": {"displayName": "Reuters"},
+                             "canonicalUrl": {"url": "https://example.com/a"}}}
+    old_style = {"title": "Äldre nyhet", "link": "https://example.com/b", "publisher": "Barron's",
+                 "providerPublishTime": 1765800000}
+    broken = {"content": {"title": "Saknar länk"}}
+    unsafe = {"title": "Farlig länk", "link": "javascript:alert(1)"}
+    fake = types.SimpleNamespace(Ticker=lambda t: types.SimpleNamespace(news=[old_style, new_style, broken, unsafe]))
+    monkeypatch.setitem(sys.modules, "yfinance", fake)
+    items, err = market.news("NVDA")
+    assert [n["title"] for n in items] == ["Nvidia släpper nytt chip", "Äldre nyhet"]  # nyast först
+    assert items[0]["publisher"] == "Reuters" and items[0]["ticker"] == "NVDA" and err is None
+
+
+def test_news_falls_back_to_search(monkeypatch):
+    def blocked(_t):
+        raise RuntimeError("blockerad")
+
+    hit = {"title": "Från sök", "link": "https://example.com/c", "providerPublishTime": 1765800000}
+    fake = types.SimpleNamespace(Ticker=blocked, Search=lambda *a, **k: types.SimpleNamespace(news=[hit]))
+    monkeypatch.setitem(sys.modules, "yfinance", fake)
+    items, err = market.news("VOLV-B.ST")
+    assert items[0]["title"] == "Från sök" and "blockerad" in err
+
+
+def test_guess_currency():
+    assert market.guess_currency("VOLV-B.ST") == "SEK"
+    assert market.guess_currency("BTC-USD") == "USD"
+    assert market.guess_currency("NVDA") == "USD"
+    assert market.guess_currency("^OMX") == ""

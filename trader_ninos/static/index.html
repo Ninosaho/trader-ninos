@@ -171,15 +171,57 @@
   .tablehead h3 { margin: 0; }
   .check { display: inline-flex; gap: 7px; align-items: center; font-size: 13px; color: var(--muted); cursor: pointer; }
 
+  /* ---------- Meny (mobil) ---------- */
+  .menubtn { display: none; flex: none; width: 38px; height: 38px; border-radius: 9px; border: 1px solid var(--line2); background: var(--panel); color: var(--ink); cursor: pointer; align-items: center; justify-content: center; }
+  .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 40; opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .drawer { position: fixed; top: 0; bottom: 0; left: 0; width: min(300px, 84vw); background: var(--panel); border-right: 1px solid var(--line2); z-index: 41; transform: translateX(-100%); transition: transform .22s ease; display: flex; flex-direction: column; padding: 14px; }
+  body.menu-open .scrim { opacity: 1; pointer-events: auto; }
+  body.menu-open .drawer { transform: none; }
+  .drawer .dhead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .drawer a.item { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 10px; color: var(--ink); font-weight: 600; font-size: 15px; }
+  .drawer a.item:hover { background: var(--panel2); text-decoration: none; }
+  .drawer a.item svg { color: var(--muted); flex: none; }
+  .drawer .dfoot { margin-top: auto; color: var(--faint); font-size: 12px; padding: 12px; }
+  section[id], div[id="quote"] { scroll-margin-top: 76px; }
+
+  /* ---------- Bevaka, nyheter, Mina aktier ---------- */
+  .star { font: 600 12px system-ui, sans-serif; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line2); background: transparent; color: var(--muted); cursor: pointer; }
+  .star:hover { color: var(--ink); border-color: var(--faint); }
+  .star.on { color: #fcd34d; border-color: rgba(252,211,77,.45); background: rgba(252,211,77,.08); }
+  .news { display: grid; gap: 2px; }
+  .news a { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; padding: 10px 8px; border-radius: 8px; color: var(--ink); align-items: start; }
+  .news a:hover { background: var(--panel2); text-decoration: none; }
+  .news .t { font-weight: 600; line-height: 1.4; grid-column: 2; }
+  .news .m { color: var(--faint); font-size: 12px; grid-column: 2; }
+  .news .sym { grid-row: span 2; font: 600 11px var(--mono); color: var(--muted); border: 1px solid var(--line2); border-radius: 6px; padding: 2px 6px; margin-top: 2px; }
+  .news.single a { grid-template-columns: 1fr; }
+  .news.single .t, .news.single .m { grid-column: 1; }
+  .ptable td { vertical-align: middle; }
+  .ptable input.in { width: 86px; padding: 5px 8px; font-size: 13px; text-align: right; }
+  .ptable .sym { font: 600 13px var(--mono); cursor: pointer; color: var(--ink); }
+  .ptable .sym:hover { color: var(--accent); }
+  .ptable .nm { color: var(--muted); font-size: 12px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+  .ptable .rm { all: unset; cursor: pointer; color: var(--faint); padding: 2px 8px; font-size: 16px; }
+  .ptable .rm:hover { color: var(--down); }
+  .ptable tfoot td { font-weight: 650; border-bottom: none; border-top: 1px solid var(--line2); }
+  .pgrid { display: grid; grid-template-columns: 1fr; gap: 22px; }
+  #pnews { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 2px 16px; }
+  .empty { padding: 26px 16px; text-align: center; color: var(--muted); border: 1px dashed var(--line2); border-radius: 10px; }
+  .empty .chips { justify-content: center; margin: 12px 0 0 !important; padding: 0 !important; flex-wrap: wrap !important; overflow: visible !important; }
+
   footer { max-width: 1320px; margin: 0 auto; padding: 8px 20px 40px; color: var(--faint); font-size: 12px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 
   @media (max-width: 1060px) {
     .layout { grid-template-columns: 1fr; }
+    .pgrid { grid-template-columns: 1fr; }
     .lab-intro { grid-template-columns: repeat(2, 1fr); }
   }
   @media (max-width: 760px) {
     .topbar .in { padding: 10px 14px; gap: 10px; flex-wrap: wrap; }
     .topbar .links { display: none; }
+    .menubtn { display: inline-flex; }
+    section[id] { scroll-margin-top: 128px; }
+    #pnews { grid-template-columns: 1fr; }
     .search { order: 3; flex-basis: 100%; max-width: none; }
     .search kbd { display: none; }
     main { padding: 14px 12px 40px; gap: 12px; }
@@ -203,6 +245,9 @@
 <body>
 <header class="topbar">
   <div class="in">
+    <button class="menubtn" id="menubtn" aria-label="Öppna menyn" aria-controls="drawer" aria-expanded="false">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
     <a class="brand" href="/" aria-label="Trader Ninos startsida">
       <svg width="26" height="26" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="4" fill="#151a23"/><path d="M3 11.5 L6.5 7.5 L9 9.5 L13 4.5" stroke="#34d399" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
       Trader Ninos <small id="ver"></small>
@@ -214,12 +259,28 @@
       <div class="suggest hidden" role="listbox"></div>
     </div>
     <nav class="links">
+      <a href="#portfolio">Mina aktier</a>
+      <a href="#news">Nyheter</a>
       <a href="#lab">Strategilabb</a>
       <a href="#paper">Demohandel</a>
       <a href="https://github.com/Ninosaho/trader-ninos" target="_blank" rel="noopener">GitHub</a>
     </nav>
   </div>
 </header>
+<div class="scrim" id="scrim"></div>
+<nav class="drawer" id="drawer" aria-label="Meny">
+  <div class="dhead">
+    <span class="brand">Trader Ninos</span>
+    <button class="menubtn" style="display:inline-flex" id="menuclose" aria-label="Stäng menyn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <a class="item" href="#quote"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/></svg>Aktien</a>
+  <a class="item" href="#portfolio"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m12 3 2.6 5.6 6.1.6-4.6 4.1 1.3 6L12 16.3 6.6 19.3l1.3-6L3.3 9.2l6.1-.6z"/></svg>Mina aktier</a>
+  <a class="item" href="#news"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>Nyheter</a>
+  <a class="item" href="#lab"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/></svg>Strategilabb</a>
+  <a class="item" href="#paper"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>Demohandel</a>
+  <a class="item" href="https://github.com/Ninosaho/trader-ninos" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 19c-4 1.5-4-2-6-2.5M15 22v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.3 4.3 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12 12 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.3 4.3 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V22"/></svg>Källkod på GitHub</a>
+  <div class="dfoot">Inte investeringsrådgivning.</div>
+</nav>
 
 <main>
   <div class="chips" id="quick"></div>
@@ -228,7 +289,7 @@
   <section class="panel" id="quote">
     <div class="quote">
       <div style="min-width:0">
-        <div class="tick"><span id="qsym">–</span><span class="tag" id="qex"></span><span class="tag hidden" id="qsector"></span></div>
+        <div class="tick"><span id="qsym">–</span><span class="tag" id="qex"></span><span class="tag hidden" id="qsector"></span><button class="star" id="qstar">☆ Bevaka</button></div>
         <h1 id="qname" class="sk">Laddar aktie</h1>
       </div>
       <div class="price">
@@ -274,6 +335,40 @@
       <div class="about" id="about"></div>
     </aside>
   </div>
+
+  <!-- Nyheter om aktien -->
+  <section class="panel" id="news">
+    <div class="head" style="margin-bottom:6px"><h2>Nyheter om <span id="newssym">aktien</span></h2><span class="muted" style="font-size:12px">Från Yahoo Finance</span></div>
+    <div class="news single" id="newslist"></div>
+  </section>
+
+  <!-- Mina aktier -->
+  <section class="panel" id="portfolio">
+    <div class="head">
+      <div>
+        <h2>Mina aktier</h2>
+        <p class="sub">Lägg in aktier du äger eller bevakar och få nyheterna om dem samlade. Sparas bara i den här webbläsaren.</p>
+      </div>
+      <div class="search" id="psearch" style="flex:0 1 280px">
+        <svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <input type="search" placeholder="Lägg till aktie" autocomplete="off" spellcheck="false" aria-label="Lägg till aktie i Mina aktier">
+        <div class="suggest hidden" role="listbox"></div>
+      </div>
+    </div>
+    <div class="pgrid">
+      <div>
+        <div id="pempty" class="empty">Du har inga aktier här än. Sök ovan eller börja med någon av dessa:
+          <div class="chips"><button class="chip" data-add="NVDA">NVDA</button><button class="chip" data-add="VOLV-B.ST">Volvo B</button><button class="chip" data-add="INVE-B.ST">Investor B</button><button class="chip" data-add="AAPL">AAPL</button><button class="chip" data-add="SPY">S&amp;P 500</button></div>
+        </div>
+        <div class="scroll hidden" id="pwrap" style="max-height:none"><table class="ptable" id="ptable"></table></div>
+        <p class="note" id="ptotal"></p>
+      </div>
+      <div>
+        <h3>Nyheter om dina aktier</h3>
+        <div class="news" id="pnews"><p class="note">Lägg till aktier så visas nyheterna om dem här.</p></div>
+      </div>
+    </div>
+  </section>
 
   <!-- Strategilabb -->
   <section class="panel" id="lab">
@@ -375,7 +470,7 @@ const cls = (x) => x > 0 ? "up" : x < 0 ? "down" : "";
 const priceFmt = (v) => fmt(v, Math.abs(v) >= 10000 ? 0 : Math.abs(v) >= 1 ? 2 : 4);
 function big(x, cur = "") {
   if (x == null || !isFinite(x)) return "–";
-  const a = Math.abs(x), u = [[1e12, "bn"], [1e9, "mdr"], [1e6, "mn"]].find(([d]) => a >= d);
+  const a = Math.abs(x), u = [[1e9, "mdr"], [1e6, "mn"]].find(([d]) => a >= d);
   return (u ? fmt(x / u[0], a / u[0] >= 100 ? 0 : 1) + " " + u[1] : fmt(x, 0)) + (cur ? " " + cur : "");
 }
 const MONTHS = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
@@ -501,7 +596,7 @@ function setupSearch(root, onPick) {
       : `<div class="empty">Inga träffar. Prova en ticker, t.ex. AAPL eller ERIC-B.ST</div>`;
     box.classList.remove("hidden");
   };
-  const pick = (it) => { input.value = ""; close(); input.blur(); onPick(it.symbol); };
+  const pick = (it) => { input.value = ""; close(); input.blur(); onPick(it.symbol, it); };
   input.addEventListener("input", () => {
     clearTimeout(t);
     const q = input.value.trim();
@@ -555,6 +650,7 @@ async function loadStock(sym, { push = true } = {}) {
   $("#pricechart").innerHTML = '<div class="sk" style="height:100%"></div>'; $("#pstats").innerHTML = "";
   $("#facts").innerHTML = Array.from({ length: 10 }, () => '<div><div class="l sk">nyckeltal</div><div class="v sk">000</div></div>').join("");
   $("#r52").innerHTML = ""; $("#about").innerHTML = ""; $("#fnote").classList.add("hidden");
+  $("#newssym").textContent = sym.toUpperCase(); renderStar(); loadNews(sym);
   ["#labsym", "#papersym"].forEach(s => $(s).textContent = sym.toUpperCase());
   $("#results").classList.add("hidden"); $("#rstatus").textContent = ""; $("#paperout").classList.add("hidden"); $("#pstatus").textContent = "";
   $$("[data-step]").forEach(b => b.disabled = true);
@@ -841,11 +937,142 @@ function renderPaper() {
       : `<tr><td colspan="5" class="na">Inga order ännu</td></tr>`);
 }
 
+/* =====================================================================
+   Meny, nyheter och Mina aktier
+   ===================================================================== */
+const setMenu = (open) => { document.body.classList.toggle("menu-open", open); $("#menubtn").setAttribute("aria-expanded", open); };
+$("#menubtn").onclick = () => setMenu(true);
+$("#menuclose").onclick = $("#scrim").onclick = () => setMenu(false);
+$$("#drawer a.item").forEach(a => a.addEventListener("click", () => setMenu(false)));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") setMenu(false); });
+
+function ago(iso) {
+  if (!iso) return "";
+  const m = (Date.now() - Date.parse(iso)) / 6e4;
+  if (m < 60) return `för ${Math.max(1, Math.round(m))} min sedan`;
+  if (m < 1440) return `för ${Math.round(m / 60)} tim sedan`;
+  if (m < 10080) { const d = Math.round(m / 1440); return `för ${d} ${d === 1 ? "dag" : "dagar"} sedan`; }
+  return dlong(iso.slice(0, 10));
+}
+const newsHtml = (items, withSym) => items.map(n => `<a href="${esc(n.link)}" target="_blank" rel="noopener noreferrer">${withSym ? `<span class="sym">${esc(n.ticker)}</span>` : ""}<span class="t">${esc(n.title)}</span><span class="m">${esc([n.publisher, ago(n.time)].filter(Boolean).join(" · "))}</span></a>`).join("");
+const skeletonNews = (k) => Array.from({ length: k }, () => '<div style="padding:10px 8px"><div class="sk" style="height:16px;width:85%"></div><div class="sk" style="height:12px;width:30%;margin-top:6px"></div></div>').join("");
+
+async function loadNews(sym) {
+  const el = $("#newslist");
+  if (sym.toLowerCase().startsWith("synthetic")) { el.innerHTML = '<p class="note">Nyheter finns bara för riktiga aktier.</p>'; return; }
+  el.innerHTML = skeletonNews(4);
+  try {
+    const r = await api(`/api/news?tickers=${encodeURIComponent(sym)}`);
+    if (state.sym !== sym) return;
+    el.innerHTML = r.items.length ? newsHtml(r.items.slice(0, 8), false) : '<p class="note">Inga nyheter hittades just nu.</p>';
+  } catch (e) { if (state.sym === sym) el.innerHTML = `<p class="note">Kunde inte hämta nyheter: ${esc(e.message)}</p>`; }
+}
+
+// ---- Mina aktier: sparas i webbläsaren (localStorage) ----
+const PKEY = "tn.portfolio.v1";
+let PORT = [], QUOTES = {};
+try { PORT = JSON.parse(localStorage.getItem(PKEY) || "[]").filter(x => x && typeof x.s === "string"); } catch { PORT = []; }
+const savePort = () => { try { localStorage.setItem(PKEY, JSON.stringify(PORT)); } catch { /* privat läge: lever bara i fliken */ } };
+const inPort = (s) => PORT.some(x => x.s.toUpperCase() === s.toUpperCase());
+
+function renderStar() {
+  const b = $("#qstar"), on = state.sym && inPort(state.sym);
+  b.classList.toggle("on", !!on); b.textContent = on ? "★ Bevakas" : "☆ Bevaka";
+  b.classList.toggle("hidden", !state.sym || state.sym.toLowerCase().startsWith("synthetic"));
+}
+$("#qstar").onclick = () => {
+  if (!state.sym) return;
+  if (inPort(state.sym)) PORT = PORT.filter(x => x.s.toUpperCase() !== state.sym.toUpperCase());
+  else PORT.push({ s: state.sym.toUpperCase(), name: state.info?.name || "", qty: null, cost: null });
+  savePort(); renderStar(); refreshPortfolio();
+};
+
+function addToPort(sym, item) {
+  sym = sym.toUpperCase();
+  if (inPort(sym) || PORT.length >= 30) return;
+  const entry = { s: sym, name: item?.name || "", qty: null, cost: null };
+  PORT.push(entry);
+  savePort(); renderStar(); refreshPortfolio();
+  if (!entry.name) api(`/api/search?q=${encodeURIComponent(sym)}`).then(r => {
+    const m = r.find(x => x.symbol.toUpperCase() === sym);
+    if (m) { entry.name = m.name; savePort(); renderPortfolio(); }
+  }).catch(() => {});
+}
+setupSearch($("#psearch"), addToPort);
+$("#pempty").addEventListener("click", (e) => { const b = e.target.closest("[data-add]"); if (b) addToPort(b.dataset.add); });
+
+async function refreshPortfolio() {
+  renderPortfolio();
+  if (!PORT.length) { $("#pnews").innerHTML = '<p class="note">Lägg till aktier så visas nyheterna om dem här.</p>'; return; }
+  const list = PORT.map(x => x.s).join(",");
+  $("#pnews").innerHTML = skeletonNews(5);
+  const [q, n] = await Promise.allSettled([
+    api(`/api/quotes?tickers=${encodeURIComponent(list)}`),
+    api(`/api/news?tickers=${encodeURIComponent(PORT.slice(0, 12).map(x => x.s).join(","))}`),
+  ]);
+  if (q.status === "fulfilled") { q.value.forEach(x => QUOTES[x.symbol] = x); renderPortfolio(); }
+  $("#pnews").innerHTML = n.status === "fulfilled" && n.value.items.length ? newsHtml(n.value.items.slice(0, 15), true)
+    : `<p class="note">${n.status === "fulfilled" ? "Inga nyheter hittades just nu." : "Kunde inte hämta nyheter just nu."}</p>`;
+}
+
+function renderPortfolio() {
+  $("#pempty").classList.toggle("hidden", PORT.length > 0);
+  $("#pwrap").classList.toggle("hidden", !PORT.length);
+  if (!PORT.length) { $("#ptotal").textContent = ""; return; }
+  const rows = PORT.map((x, k) => {
+    const q = QUOTES[x.s] || {}, p = q.price, cur = q.currency || "";
+    return `<tr data-k="${k}">
+      <td><div class="sym" data-open="${esc(x.s)}">${esc(x.s)}</div><div class="nm">${esc(x.name || q.name || "")}</div></td>
+      <td class="num">${q.error ? '<span class="na" title="' + esc(q.error) + '">–</span>' : p != null ? priceFmt(p) + ` <span class="muted" style="font-size:11px">${esc(cur)}</span>` : '<span class="sk">000</span>'}</td>
+      <td class="num ${cls(q.change_day)}">${pct(q.change_day, 2, true)}</td>
+      <td class="num ${cls(q.change_1y)}">${pct(q.change_1y, 1, true)}</td>
+      <td class="num"><input class="in" type="number" min="0" step="any" placeholder="antal" data-f="qty" value="${x.qty ?? ""}" aria-label="Antal ${esc(x.s)}"></td>
+      <td class="num"><input class="in" type="number" min="0" step="any" placeholder="pris" data-f="cost" value="${x.cost ?? ""}" aria-label="Inköpspris ${esc(x.s)}"></td>
+      <td class="num c-val"></td><td class="num c-res"></td>
+      <td><button class="rm" data-rm="${k}" aria-label="Ta bort ${esc(x.s)}">×</button></td></tr>`;
+  }).join("");
+  $("#ptable").innerHTML = `<thead><tr><th>Aktie</th><th class="num">Kurs</th><th class="num">Idag</th><th class="num">1 år</th><th class="num">Antal</th><th class="num">Inköpspris</th><th class="num">Värde</th><th class="num">Resultat</th><th></th></tr></thead><tbody>${rows}</tbody>`;
+  updatePortfolioCalc();
+}
+
+// Räknar om värde, resultat och totalsumma utan att rita om rutorna man skriver i
+function updatePortfolioCalc() {
+  let tv = 0, tc = 0, counted = 0;
+  const curs = new Set();
+  $$("#ptable tbody tr").forEach(tr => {
+    const x = PORT[+tr.dataset.k]; if (!x) return;
+    const q = QUOTES[x.s] || {}, p = q.price;
+    const val = x.qty && p ? x.qty * p : null, cost = x.qty && x.cost ? x.qty * x.cost : null;
+    const res = val != null && cost != null ? val - cost : null;
+    if (val != null) { tv += val; curs.add(q.currency || ""); counted++; if (cost != null) tc += cost; }
+    $(".c-val", tr).textContent = val != null ? fmt(val, 0) : "–";
+    const r = $(".c-res", tr);
+    r.className = `num c-res ${cls(res)}`;
+    r.innerHTML = res != null ? `${res > 0 ? "+" : ""}${fmt(res, 0)}<div style="font-size:11px">${pct(res / cost, 1, true)}</div>` : "–";
+  });
+  const one = curs.size === 1 ? [...curs][0] : null;
+  $("#ptotal").innerHTML = counted ? (one != null
+    ? `Totalt värde <b>${fmt(tv, 0)} ${esc(one)}</b>${tc ? ` · resultat <b class="${cls(tv - tc)}">${tv - tc > 0 ? "+" : ""}${fmt(tv - tc, 0)} ${esc(one)} (${pct((tv - tc) / tc, 1, true)})</b>` : ""}`
+    : "Aktierna handlas i olika valutor, så de summeras inte.") : "Fyll i antal och inköpspris för att se värde och resultat.";
+}
+$("#ptable").addEventListener("input", (e) => {
+  const inp = e.target.closest("input[data-f]"); if (!inp) return;
+  const x = PORT[+inp.closest("tr").dataset.k], v = inp.value === "" ? null : Math.max(0, +inp.value);
+  x[inp.dataset.f] = isFinite(v) ? v : null; savePort(); updatePortfolioCalc();
+});
+$("#ptable").addEventListener("click", (e) => {
+  const rm = e.target.closest("[data-rm]");
+  if (rm) { PORT.splice(+rm.dataset.rm, 1); savePort(); renderStar(); refreshPortfolio(); return; }
+  const o = e.target.closest("[data-open]");
+  if (o) { state.cmp = []; renderCmpChips(); loadStock(o.dataset.open); $("#quote").scrollIntoView({ behavior: "smooth" }); }
+});
+
 /* ===================================================================== */
 (async () => {
   api("/api/health").then(h => $("#ver").textContent = "v" + h.version).catch(() => {});
   const t = new URLSearchParams(location.search).get("t") || "NVDA";
   loadStock(t, { push: false });
+  refreshPortfolio();
   try {
     STRATS = await api("/api/strategies");
     $("#pstrat").innerHTML = STRATS.map(s => `<option value="${s.key}">${esc(s.name)}</option>`).join("");
