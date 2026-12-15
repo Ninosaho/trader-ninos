@@ -1,7 +1,7 @@
 # Inställningar för ruff (kodgranskning). Samma regler körs lokalt, i pre-commit och i CI.
 [tool.ruff]
 line-length = 120
-target-version = "py310"
+target-version = "py312"
 
 [tool.ruff.lint]
 # E/W = PEP 8-stil, F = riktiga fel (oanvända variabler, odefinierade namn),
