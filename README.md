@@ -13,9 +13,9 @@ tur. Det som överlever är värt att titta närmare på. Det som inte överleve
 *Ninos Aho, data- och systemvetenskap vid Stockholms universitet.
 Byggt genom vibe coding med Claude, som en del av att lära mig utveckla större projekt med AI.*
 
-![Dashboarden efter en testkörning](docs/dashboard.png)
-<sub>Testkörning på syntetisk data med en inbyggd trend, där plattformen ska hitta något.
-Resultaten från riktig börsdata finns nedan.</sub>
+![Strategilabbet efter en testkörning](docs/dashboard.png)
+<sub>Strategilabbet efter en testkörning på syntetisk data med en inbyggd trend, där plattformen ska
+hitta något. Resultaten från riktig börsdata finns nedan.</sub>
 
 ## Vad jag kom fram till
 
@@ -85,8 +85,11 @@ Eller starta dashboarden och öppna http://127.0.0.1:8000:
 python -m trader_ninos serve
 ```
 
-I dashboarden kan man också demohandla. Man väljer en strategi och ett startdatum och spelar
-sedan upp historiken dag för dag, med låtsaspengar och riktiga kostnader.
+Dashboarden är byggd kring en aktie i taget. Man söker på namn eller ticker (t.ex. "Nvidia",
+"Volvo" eller `ERIC-B.ST`) och får en kursgraf med glidande medelvärden, nyckeltal som P/E,
+börsvärde och direktavkastning, och kan jämföra med upp till fem andra aktier i samma graf.
+Därifrån kan man testa alla strategier på just den aktien och demohandla: välja en strategi och
+ett startdatum och spela upp historiken dag för dag, med låtsaspengar och riktiga kostnader.
 
 Utan internet går det att köra på syntetisk data med `--source synthetic` (inget mönster) eller
 `--source synthetic:trend` (inbyggt mönster). Med Docker räcker det med `docker compose up --build`.
@@ -99,13 +102,14 @@ positioner räknas om på avklippt data och måste bli exakt desamma.
 | Fil | Innehåll |
 |---|---|
 | `data.py` | Hämtar kurser från Yahoo Finance, läser CSV eller skapar syntetisk data |
+| `market.py` | Aktiesök och nyckeltal från Yahoo Finance, med en inbyggd lista som reserv |
 | `strategies.py` | Strategierna och deras inställningar |
 | `backtest.py` | Räknar ut avkastning dag för dag, med kostnader |
 | `metrics.py` | Sharpekvot, nedgång, Deflated Sharpe och bootstrap |
 | `research.py` | Kör allt, tillämpar de fem kraven och skriver rapporten |
 | `paper.py` | Demohandeln |
 | `api.py` | Webbservern (FastAPI) |
-| `static/index.html` | Dashboarden |
+| `static/index.html` | Dashboarden: sök, kursgraf, nyckeltal, strategilabb och demohandel |
 
 ## Tester och leverans (CI/CD)
 

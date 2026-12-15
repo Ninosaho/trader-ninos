@@ -51,3 +51,22 @@ def test_memory_is_capped(monkeypatch):
     for i in range(10):
         api._remember(store, str(i), i)
     assert list(store) == ["7", "8", "9"]
+
+
+def test_prices_endpoint():
+    data = client.get("/api/prices/synthetic").json()
+    assert len(data["dates"]) == len(data["close"]) > 1000
+    assert data["dates"] == sorted(data["dates"])
+
+
+def test_stock_and_search_endpoints(monkeypatch):
+    from trader_ninos import market
+
+    def fail(*_args, **_kwargs):
+        raise ConnectionError
+
+    monkeypatch.setattr(market, "_yahoo_search", fail)
+    assert client.get("/api/stock/synthetic").json()["name"] == "Syntetisk testdata"
+    assert "VOLV-B.ST" in [r["symbol"] for r in client.get("/api/search", params={"q": "volvo"}).json()]
+    assert client.get("/api/search", params={"q": ""}).status_code == 422
+    assert client.get("/api/stock/inte giltig").status_code == 400

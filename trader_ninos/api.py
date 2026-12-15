@@ -5,14 +5,15 @@ import json
 import os
 import re
 import threading
+import time
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import __version__
+from . import __version__, market
 from .backtest import Costs
 from .data import get_prices
 from .paper import PaperAccount
@@ -47,17 +48,34 @@ def _remember(store: dict, key: str, value) -> None:
             store.pop(next(iter(store)))
 
 
-def _load(source: str, start: str):
-    is_csv = source.strip().lower().endswith(".csv")
-    if not SOURCE_RE.fullmatch(source.strip()) and not (is_csv and not PUBLIC):
+PRICE_TTL = 6 * 3600  # kurser hämtas om efter sex timmar, så att grafen visar dagens läge
+INFO_TTL = 12 * 3600
+_info: dict[str, tuple[float, dict]] = {}
+_searches: dict[str, tuple[float, list]] = {}
+
+
+def _check_source(source: str) -> str:
+    source = source.strip()
+    is_csv = source.lower().endswith(".csv")
+    if not SOURCE_RE.fullmatch(source) and not (is_csv and not PUBLIC):
         raise HTTPException(400, "Ange en ticker (t.ex. SPY eller ^OMX) eller 'synthetic'")
-    key = f"{source}|{start}"
-    if key not in _prices:
+    return source
+
+
+def _load(source: str, start: str):
+    source = _check_source(source)
+    key = f"{source.upper()}|{start}"
+    hit = _prices.get(key)
+    if hit is None or time.time() - hit[0] > PRICE_TTL:
         try:
-            _remember(_prices, key, get_prices(source, start=start))
+            series = get_prices(source, start=start, fresh=hit is not None)
         except Exception as exc:
+            if hit is not None:  # Yahoo svarar inte just nu: visa hellre gårdagens data än ett fel
+                return hit[1]
             raise HTTPException(400, f"Kunde inte hämta data för {source}: {exc}") from exc
-    return _prices[key]
+        hit = (time.time(), series)
+        _remember(_prices, key, hit)
+    return hit[1]
 
 
 class ResearchRequest(BaseModel):
@@ -96,6 +114,45 @@ def index():
 @app.get("/api/health")
 def health():
     return {"status": "ok", "version": __version__}
+
+
+@app.get("/api/search")
+def search(q: str = Query(..., min_length=1, max_length=40)):
+    """Sök aktier på namn eller ticker, t.ex. 'nvidia' eller 'volvo'."""
+    key = q.strip().lower()
+    hit = _searches.get(key)
+    if hit is None or time.time() - hit[0] > INFO_TTL:
+        hit = (time.time(), market.search(key))
+        _remember(_searches, key, hit)
+    return hit[1]
+
+
+@app.get("/api/stock/{ticker}")
+def stock(ticker: str):
+    """Bolagsfakta och nyckeltal. Saknas uppgifter från Yahoo blir fälten tomma."""
+    ticker = _check_source(ticker).upper()
+    if ticker.endswith(".CSV"):
+        raise HTTPException(400, "Bolagsfakta finns bara för tickers")
+    hit = _info.get(ticker)
+    if hit is None or time.time() - hit[0] > INFO_TTL:
+        try:
+            data = market.stock_info(ticker)
+        except Exception:
+            data = {"symbol": ticker, "name": ticker, "summary": ""}  # kursgrafen fungerar ändå
+        hit = (time.time(), data)
+        _remember(_info, ticker, hit)
+    return hit[1]
+
+
+@app.get("/api/prices/{ticker}")
+def prices(ticker: str, start: str = "1990-01-01"):
+    """Hela kurshistoriken som två listor, för kursgrafen."""
+    close = _load(ticker, start)
+    return {
+        "symbol": ticker.upper(),
+        "dates": [d.strftime("%Y-%m-%d") for d in close.index],
+        "close": [float(f"{v:.6g}") for v in close.to_numpy()],
+    }
 
 
 @app.get("/api/strategies")
