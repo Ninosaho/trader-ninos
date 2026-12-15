@@ -646,15 +646,21 @@ function renderPriceChart() {
 function renderFacts() {
   const i = state.info || {}, cur = i.currency || "";
   $("#fcur").textContent = cur ? `Valuta: ${cur}` : "";
-  const F = [
-    ["Börsvärde", big(i.market_cap, "")], ["P/E", fmt(i.pe, 1)],
+  const calc = i.source === "computed", bb = i.beta_benchmark;
+  let F = [
+    [calc ? "Börsvärde (ca)" : "Börsvärde", big(i.market_cap, "")], ["P/E", fmt(i.pe, 1)],
     ["P/E framåt", fmt(i.forward_pe, 1)], ["P/B", fmt(i.price_to_book, 1)],
-    ["Direktavkastning", i.dividend_yield != null ? pct(i.dividend_yield, 2) : "–"], ["Beta", fmt(i.beta, 2)],
-    ["Vinstmarginal", pct(i.profit_margin, 1)], ["Intäktstillväxt", pct(i.revenue_growth, 1, true)],
+    ["Direktavkastning", i.dividend_yield != null ? pct(i.dividend_yield, 2) : "–"],
+    [bb ? `Beta mot ${bb}` : "Beta", fmt(i.beta, 2)],
+    [calc ? "Vinstmarginal (12 mån)" : "Vinstmarginal", pct(i.profit_margin, 1)], ["Intäktstillväxt", pct(i.revenue_growth, 1, true)],
     ["Sektor", esc(i.sector || "–")], ["Bransch", esc(i.industry || "–")],
     ["Land", esc(i.country || "–")], ["Anställda", i.employees ? fmt(i.employees, 0) : "–"],
   ];
-  const note = i.source === "partial" ? "Yahoo Finance lämnade inte ut alla nyckeltal till servern just nu, så en del fält saknas. Kursgrafen och strategitesterna påverkas inte."
+  // När nyckeltalen inte kommer färdiga från Yahoo visas bara de som finns, i stället för en vägg av streck
+  if (i.source && i.source !== "full") F = F.filter(([, v]) => v !== "–");
+  if (F.length % 2) F.push(["", ""]);
+  const note = calc ? `Nyckeltalen är uträknade av Trader Ninos ur bolagets senaste fyra kvartalsrapporter och utdelningarna det senaste året${bb ? `. Beta är räknat på månadsavkastning mot ${bb} de senaste fem åren` : ""}.`
+    : i.source === "partial" ? "Yahoo Finance lämnade inte ut nyckeltal till servern just nu, så bara grunduppgifterna visas. Kursgrafen och strategitesterna påverkas inte."
     : i.source === "none" ? "Yahoo Finance svarade inte med bolagsfakta just nu. Kursgrafen och strategitesterna påverkas inte. Prova igen om en stund." : "";
   $("#fnote").textContent = note; $("#fnote").classList.toggle("hidden", !note);
   $("#facts").innerHTML = F.map(([l, v]) => `<div title="${l}: ${String(v).replace(/<[^>]+>/g, "")}"><div class="l">${l}</div><div class="v">${v}</div></div>`).join("");
