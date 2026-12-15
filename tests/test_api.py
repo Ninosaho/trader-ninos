@@ -70,3 +70,19 @@ def test_stock_and_search_endpoints(monkeypatch):
     assert "VOLV-B.ST" in [r["symbol"] for r in client.get("/api/search", params={"q": "volvo"}).json()]
     assert client.get("/api/search", params={"q": ""}).status_code == 422
     assert client.get("/api/stock/inte giltig").status_code == 400
+
+
+def test_quotes_and_news_endpoints(monkeypatch):
+    q = client.get("/api/quotes", params={"tickers": "synthetic,synthetic:trend"}).json()
+    assert [x["symbol"] for x in q] == ["synthetic", "synthetic:trend"]
+    assert q[0]["price"] > 0 and q[0]["change_day"] is not None and q[0]["change_1y"] is not None
+    assert client.get("/api/quotes", params={"tickers": ","}).status_code == 400
+    assert client.get("/api/quotes", params={"tickers": "../x"}).status_code == 400
+
+    from trader_ninos import market
+
+    monkeypatch.setattr(market, "news", lambda t, limit=10: ([
+        {"title": f"Nyhet om {t}", "link": f"https://example.com/{t}", "publisher": "X",
+         "time": "2026-12-15T10:00:00+00:00", "ticker": t}], None))
+    n = client.get("/api/news", params={"tickers": "NVDA,AAPL"}).json()
+    assert {i["ticker"] for i in n["items"]} == {"NVDA", "AAPL"} and n["errors"] == []

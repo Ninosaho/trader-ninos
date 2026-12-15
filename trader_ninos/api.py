@@ -8,6 +8,7 @@ import threading
 import time
 from pathlib import Path
 
+import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -153,6 +154,77 @@ def stock(ticker: str):
         hit = (time.time(), data)
         _remember(_info, ticker, hit)
     return hit[1]
+
+
+_news: dict[str, tuple[float, list, str | None]] = {}
+NEWS_TTL = 15 * 60
+
+
+def _tickers(raw: str, most: int) -> list[str]:
+    out = []
+    for t in raw.split(","):
+        t = t.strip()
+        if not t:
+            continue
+        t = _check_source(t)
+        t = t.lower() if t.lower().startswith("synthetic") else t.upper()
+        if t not in out:
+            out.append(t)
+    if not out or len(out) > most:
+        raise HTTPException(400, f"Ange 1–{most} tickers, separerade med kommatecken")
+    return out
+
+
+@app.get("/api/news")
+def news(tickers: str = Query(..., max_length=300)):
+    """Senaste nyheterna om en eller flera aktier, nyaste först."""
+    items, errors = [], []
+    for t in _tickers(tickers, 12):
+        if t.startswith("synthetic"):
+            continue
+        hit = _news.get(t)
+        if hit is None or time.time() - hit[0] > NEWS_TTL:
+            try:
+                got, err = market.news(t)
+            except Exception as exc:
+                got, err = [], f"{type(exc).__name__}: {exc}"[:200]
+            hit = (time.time(), got, err)
+            _remember(_news, t, hit)
+        items += hit[1]
+        if hit[2]:
+            errors.append(f"{t}: {hit[2]}")
+    seen, unique = set(), []
+    for n in sorted(items, key=lambda n: n["time"] or "", reverse=True):
+        key = n["link"].split("?")[0]
+        if key not in seen:
+            seen.add(key)
+            unique.append(n)
+    return {"items": unique[:40], "errors": errors}
+
+
+@app.get("/api/quotes")
+def quotes(tickers: str = Query(..., max_length=400)):
+    """Senaste kurs, dagens och årets förändring för flera aktier på en gång (till Mina aktier)."""
+    out = []
+    for t in _tickers(tickers, 30):
+        try:
+            close = _load(t, "1990-01-01")
+        except HTTPException as exc:
+            out.append({"symbol": t, "error": exc.detail})
+            continue
+        last = float(close.iloc[-1])
+        year_ago = close[close.index <= close.index[-1] - pd.Timedelta(days=365)]
+        info = _info.get(t)
+        out.append({
+            "symbol": t,
+            "name": info[1].get("name") if info else None,
+            "price": last,
+            "date": close.index[-1].strftime("%Y-%m-%d"),
+            "change_day": last / float(close.iloc[-2]) - 1 if len(close) > 1 else None,
+            "change_1y": last / float(year_ago.iloc[-1]) - 1 if len(year_ago) else None,
+            "currency": (info[1].get("currency") if info else None) or market.guess_currency(t),
+        })
+    return out
 
 
 @app.get("/api/prices/{ticker}")

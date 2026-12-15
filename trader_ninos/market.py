@@ -325,3 +325,60 @@ def stock_info(ticker: str) -> dict:
         "source": source,
         "error": "; ".join(errors) or None,
     }
+
+
+def _news_item(raw: dict, ticker: str) -> dict | None:
+    """Gör om en nyhet från Yahoo till ett enkelt format. Klarar både gamla och nya svarsformatet."""
+    c = raw.get("content") if isinstance(raw.get("content"), dict) else raw
+    title = c.get("title")
+    link = ((c.get("canonicalUrl") or {}).get("url") or (c.get("clickThroughUrl") or {}).get("url")
+            or c.get("link") or "")
+    if not title or not str(link).startswith(("http://", "https://")):
+        return None
+    when = c.get("pubDate") or c.get("displayTime")
+    if not when and raw.get("providerPublishTime"):
+        when = pd.Timestamp(int(raw["providerPublishTime"]), unit="s", tz="UTC").isoformat()
+    try:
+        when = pd.Timestamp(when).tz_convert("UTC").isoformat() if when else None
+    except (TypeError, ValueError):
+        try:
+            when = pd.Timestamp(when).tz_localize("UTC").isoformat()
+        except (TypeError, ValueError):
+            when = None
+    publisher = (c.get("provider") or {}).get("displayName") or c.get("publisher") or ""
+    return {"title": str(title), "link": str(link), "publisher": str(publisher), "time": when, "ticker": ticker}
+
+
+def news(ticker: str, limit: int = 10) -> tuple[list[dict], str | None]:
+    """Senaste nyheterna om en aktie. Provar aktiens nyhetsflöde först och Yahoos sökning sedan."""
+    import yfinance as yf
+
+    errors, items = [], []
+    for where, fetch in (("nyhetsflöde", lambda: yf.Ticker(ticker).news),
+                         ("sök", lambda: yf.Search(ticker, max_results=1, news_count=limit).news)):
+        try:
+            items = [n for n in (_news_item(r, ticker) for r in (fetch() or [])) if n]
+        except Exception as exc:
+            errors.append(_short_error(where, exc))
+        if items:
+            break
+    items.sort(key=lambda n: n["time"] or "", reverse=True)
+    return items[:limit], "; ".join(errors) or None
+
+
+# Valuta gissas på tickerns ändelse, så att portföljen slipper fråga Yahoo om varje aktie
+_SUFFIX_CURRENCY = {".ST": "SEK", ".OL": "NOK", ".CO": "DKK", ".HE": "EUR", ".DE": "EUR", ".PA": "EUR",
+                    ".AS": "EUR", ".MI": "EUR", ".MC": "EUR", ".L": "GBp", ".TO": "CAD", ".SW": "CHF",
+                    ".T": "JPY", ".HK": "HKD"}
+
+
+def guess_currency(ticker: str) -> str:
+    t = ticker.upper()
+    if t.startswith("^") or t.startswith("SYNTHETIC"):
+        return ""
+    if "-" in t and t.rsplit("-", 1)[1] in ("USD", "EUR", "SEK"):
+        return t.rsplit("-", 1)[1]
+    for suffix, cur in _SUFFIX_CURRENCY.items():
+        if t.endswith(suffix):
+            return cur
+    return "USD"
