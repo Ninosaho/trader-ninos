@@ -131,3 +131,23 @@ def test_beta():
     b = market.beta(stock, bench)
     assert 1.3 < b < 1.7
     assert market.beta(stock.iloc[:100], bench.iloc[:100]) is None  # för kort historik
+
+
+def test_market_cap_and_pe_without_eps_rows(monkeypatch):
+    """Som på Render: rapporterna saknar vinst per aktie och antal aktier."""
+    import pandas as pd
+
+    base = _reports_ticker()
+
+    class T(base):
+        quarterly_income_stmt = base.quarterly_income_stmt.drop(["Diluted EPS", "Diluted Average Shares"]) * 1e9
+        quarterly_balance_sheet = pd.DataFrame({"Stockholders Equity": [1e10], "Ordinary Shares Number": [2e9]},
+                                               index=pd.to_datetime(["2026-09-30"])).T
+
+    fake = types.SimpleNamespace(Ticker=T, Search=lambda *a, **k: types.SimpleNamespace(quotes=[]))
+    monkeypatch.setitem(sys.modules, "yfinance", fake)
+    s = market.stock_info("NVDA")
+    assert abs(s["market_cap"] - 240e9) < 1  # 120 × 2 miljarder aktier från balansräkningen
+    assert abs(s["pe"] - 240e9 / 170e9) < 1e-9  # börsvärde / vinst senaste fyra kvartalen
+    assert abs(s["price_to_book"] - 24) < 1e-9
+    assert "saknar: vinst per aktie, antal aktier" in s["error"]
