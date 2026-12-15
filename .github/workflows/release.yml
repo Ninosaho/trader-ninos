@@ -47,7 +47,7 @@ jobs:
 
       - name: Ta fram taggar (v0.2.0 -> 0.2.0, 0.2, latest)
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
