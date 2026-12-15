@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import math
 
+import pandas as pd
+
 # Vanliga aktier, index och fonder som alltid går att söka fram, även utan Yahoo.
 POPULAR: list[tuple[str, str, str]] = [
     # USA
@@ -149,10 +151,93 @@ def _fallback_info(yf, ticker: str, errors: list[str]) -> dict:
     }
 
 
+def _row(df, *names):
+    """Första raden som finns i en rapporttabell, utan tomma värden, nyaste först."""
+    if df is None or getattr(df, "empty", True):
+        return None
+    for name in names:
+        if name in df.index:
+            r = pd.to_numeric(df.loc[name], errors="coerce").dropna()
+            r = r[sorted(r.index, reverse=True)]
+            if len(r):
+                return r
+    return None
+
+
+def _computed_metrics(yf, ticker: str, price: float | None, errors: list[str]) -> dict:
+    """Räkna fram nyckeltal ur kvartalsrapporter och utdelningar.
+
+    Används när Yahoo inte lämnar ut färdiga nyckeltal. Rapporterna och utdelningarna
+    ligger på andra adresser hos Yahoo än de färdiga nyckeltalen. Värden som ser orimliga
+    ut (t.ex. när rapporterna är i en annan valuta än kursen) slängs hellre än visas.
+    """
+    out: dict = {}
+    try:
+        t = yf.Ticker(ticker)
+    except Exception as exc:
+        errors.append(_short_error("rapporter", exc))
+        return out
+    try:
+        q = t.quarterly_income_stmt
+        eps = _row(q, "Diluted EPS", "Basic EPS")
+        if eps is not None and len(eps) >= 4 and price:
+            ttm = float(eps.iloc[:4].sum())
+            if ttm > 0 and 1 <= price / ttm <= 1000:
+                out["trailingPE"] = price / ttm
+        rev = _row(q, "Total Revenue", "Operating Revenue")
+        ni = _row(q, "Net Income Common Stockholders", "Net Income")
+        if rev is not None and ni is not None and len(rev) >= 4 and len(ni) >= 4 and rev.iloc[:4].sum() > 0:
+            margin = float(ni.iloc[:4].sum() / rev.iloc[:4].sum())
+            if -5 < margin < 1:
+                out["profitMargins"] = margin
+        if rev is not None and len(rev) >= 5 and rev.iloc[4] > 0:
+            gap = (rev.index[0] - rev.index[4]).days  # samma kvartal ett år tidigare
+            if 330 <= gap <= 400:
+                out["revenueGrowth"] = float(rev.iloc[0] / rev.iloc[4] - 1)
+        shares = _row(q, "Diluted Average Shares", "Basic Average Shares")
+        if shares is not None and price:
+            out["marketCap"] = price * float(shares.iloc[0])
+    except Exception as exc:
+        errors.append(_short_error("rapporter", exc))
+    try:
+        equity = _row(t.quarterly_balance_sheet, "Stockholders Equity", "Common Stock Equity")
+        if equity is not None and equity.iloc[0] > 0 and out.get("marketCap"):
+            pb = out["marketCap"] / float(equity.iloc[0])
+            if 0.05 <= pb <= 500:
+                out["priceToBook"] = pb
+    except Exception as exc:
+        errors.append(_short_error("balansräkning", exc))
+    try:
+        div = t.dividends
+        if price and div is not None:
+            if len(div):
+                cutoff = div.index.max() - pd.Timedelta(days=365)
+                recent = div[div.index > max(cutoff, pd.Timestamp.now(tz=div.index.tz) - pd.Timedelta(days=400))]
+                out["computedYield"] = float(recent.sum()) / price
+            else:
+                out["computedYield"] = 0.0
+    except Exception as exc:
+        errors.append(_short_error("utdelningar", exc))
+    return out
+
+
+def beta(stock: pd.Series, bench: pd.Series, years: int = 5) -> float | None:
+    """Beta på månadsavkastning de senaste fem åren, som de flesta börssajter räknar."""
+    if stock is None or bench is None or not len(stock) or not len(bench):
+        return None
+    start = stock.index.max() - pd.DateOffset(years=years)
+    m = pd.concat({"s": stock[stock.index >= start], "b": bench[bench.index >= start]}, axis=1).dropna()
+    m = m.groupby([m.index.year, m.index.month]).last().pct_change().dropna()
+    if len(m) < 24 or m["b"].var() == 0:
+        return None
+    return float(m["s"].cov(m["b"]) / m["b"].var())
+
+
 def stock_info(ticker: str) -> dict:
     """Bolagsfakta och nyckeltal. Fält som Yahoo inte har blir None.
 
-    "source" berättar hur det gick: "full" (alla nyckeltal), "partial" (bara namn,
+    "source" berättar hur det gick: "full" (färdiga nyckeltal från Yahoo), "computed"
+    (nyckeltalen är uträknade här ur rapporter och utdelningar), "partial" (bara namn,
     sektor och liknande via reservvägen) eller "none" (Yahoo svarade inte alls).
     """
     if ticker.lower().startswith("synthetic"):
@@ -174,6 +259,11 @@ def stock_info(ticker: str) -> dict:
             errors.append("bolagsfakta: Yahoo svarade utan nyckeltal")
         info = {**_fallback_info(yf, ticker, errors), **{k: v for k, v in info.items() if v}}
         source = "partial" if info.get("longName") or info.get("shortName") or info.get("currency") else "none"
+        if info.get("quoteType") in (None, "", "EQUITY", "ETF"):
+            computed = _computed_metrics(yf, ticker, _num(info.get("regularMarketPrice")), errors)
+            info.update(computed)
+            if set(computed) - {"computedYield"}:
+                source = "computed"
 
     price = _num(info.get("currentPrice") or info.get("regularMarketPrice"))
     div_rate = _num(info.get("dividendRate"))
@@ -196,7 +286,7 @@ def stock_info(ticker: str) -> dict:
         "forward_pe": _num(info.get("forwardPE")),
         "price_to_book": _num(info.get("priceToBook")),
         # Räknas själv: Yahoo har bytt format på dividendYield (andel/procent) över tid
-        "dividend_yield": div_rate / price if div_rate and price else None,
+        "dividend_yield": div_rate / price if div_rate and price else _num(info.get("computedYield")),
         "beta": _num(info.get("beta")),
         "high_52w": _num(info.get("fiftyTwoWeekHigh")),
         "low_52w": _num(info.get("fiftyTwoWeekLow")),

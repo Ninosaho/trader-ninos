@@ -80,3 +80,54 @@ def test_stock_info_when_yahoo_is_down(monkeypatch):
     monkeypatch.setitem(sys.modules, "yfinance", types.SimpleNamespace(Ticker=down, Search=down))
     s = market.stock_info("NVDA")
     assert s["source"] == "none" and s["name"] == "NVDA" and s["error"]
+
+
+def _reports_ticker():
+    import pandas as pd
+
+    q = pd.DataFrame(
+        {"Diluted EPS": [1.0, 1.0, 1.0, 1.0, 0.5],
+         "Total Revenue": [100.0, 90.0, 80.0, 70.0, 50.0],
+         "Net Income": [50.0, 45.0, 40.0, 35.0, 20.0],
+         "Diluted Average Shares": [1e9, 1e9, 1e9, 1e9, 1e9]},
+        index=pd.to_datetime(["2026-09-30", "2026-06-30", "2026-03-31", "2025-12-31", "2025-09-30"]),
+    ).T
+    now = pd.Timestamp.now(tz="America/New_York")
+    divs = pd.Series([0.01, 0.01, 0.02], index=[now - pd.Timedelta(days=d) for d in (500, 200, 20)])
+
+    class T(_BlockedTicker):
+        quarterly_income_stmt = q
+        quarterly_balance_sheet = pd.DataFrame({"Stockholders Equity": [1e10]},
+                                               index=pd.to_datetime(["2026-09-30"])).T
+        dividends = divs
+        history_metadata = {**_BlockedTicker.history_metadata, "instrumentType": "EQUITY", "regularMarketPrice": 120.0}
+
+    return T
+
+
+def test_metrics_computed_from_reports(monkeypatch):
+    fake = types.SimpleNamespace(Ticker=_reports_ticker(), Search=lambda *a, **k: types.SimpleNamespace(quotes=[]))
+    monkeypatch.setitem(sys.modules, "yfinance", fake)
+    s = market.stock_info("NVDA")
+    assert s["source"] == "computed"
+    assert abs(s["pe"] - 30) < 1e-9  # 120 / (4 × 1,0)
+    assert abs(s["market_cap"] - 120e9) < 1  # 120 × 1 miljard aktier
+    assert abs(s["price_to_book"] - 12) < 1e-9
+    assert abs(s["profit_margin"] - 170 / 340) < 1e-9
+    assert abs(s["revenue_growth"] - 1.0) < 1e-9  # 100 mot 50 samma kvartal året innan
+    assert abs(s["dividend_yield"] - 0.03 / 120) < 1e-12  # bara utdelningarna senaste året
+
+
+def test_beta():
+    import numpy as np
+    import pandas as pd
+
+    idx = pd.bdate_range("2019-01-01", "2026-12-01")
+    rng = np.random.default_rng(1)
+    rb = rng.normal(0, 0.01, len(idx))
+    bench = pd.Series(100 * np.cumprod(1 + rb), index=idx)
+    monthly = bench.groupby([idx.year, idx.month]).transform("last")
+    stock = bench * 0 + 50 * (monthly / monthly.iloc[0]) ** 1.5  # rör sig ungefär 1,5 gånger så mycket
+    b = market.beta(stock, bench)
+    assert 1.3 < b < 1.7
+    assert market.beta(stock.iloc[:100], bench.iloc[:100]) is None  # för kort historik

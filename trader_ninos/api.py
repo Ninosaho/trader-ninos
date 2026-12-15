@@ -135,13 +135,21 @@ def stock(ticker: str):
         raise HTTPException(400, "Bolagsfakta finns bara för tickers")
     hit = _info.get(ticker)
     # Lyckade svar sparas i 12 timmar, misslyckade bara i 10 minuter så att sidan snart försöker igen
-    ttl = INFO_TTL if hit and hit[1].get("source") == "full" else 600
+    ttl = INFO_TTL if hit and hit[1].get("source") in ("full", "computed") else 600
     if hit is None or time.time() - hit[0] > ttl:
         try:
             data = market.stock_info(ticker)
         except Exception as exc:
             data = {"symbol": ticker, "name": ticker, "summary": "", "source": "none",
                     "error": f"{type(exc).__name__}: {exc}"[:200]}  # kursgrafen fungerar ändå
+        if data.get("beta") is None and not ticker.startswith(("^", "SYNTHETIC")):
+            # Beta räknas själv ur kurserna mot börsen aktien handlas på
+            bench = "^OMX" if ticker.endswith(".ST") else "^GSPC"
+            try:
+                data["beta"] = market.beta(_load(ticker, "1990-01-01"), _load(bench, "1990-01-01"))
+                data["beta_benchmark"] = "OMXS30" if bench == "^OMX" else "S&P 500"
+            except HTTPException:
+                pass
         hit = (time.time(), data)
         _remember(_info, ticker, hit)
     return hit[1]
