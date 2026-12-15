@@ -29,12 +29,18 @@ jobs:
       - run: ruff check --output-format=github .
 
   test:
-    name: Tester (Python ${{ matrix.python-version }})
+    # Jobben heter "lägsta" och "senaste" i stället för versionsnummer, så att branch protection
+    # inte behöver ändras när Python-versionerna byts
+    name: Tester (${{ matrix.label }} Python)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.12"]
+        include:
+          - label: lägsta      # den äldsta version README lovar
+            python-version: "3.12"
+          - label: senaste     # den nyaste versionen, som Docker-imagen ska gå över till
+            python-version: "3.15"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -46,7 +52,7 @@ jobs:
       - name: Kör pytest med täckningsgrad
         run: pytest --cov=trader_ninos --cov-report=term-missing --cov-report=xml
       - name: Spara täckningsrapporten
-        if: matrix.python-version == '3.12'
+        if: matrix.label == 'lägsta'
         uses: actions/upload-artifact@v4
         with:
           name: coverage

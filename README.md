@@ -65,7 +65,7 @@ köper eller står utanför; ingen blankar eller lånar.
 
 ## Köra den själv
 
-Du behöver Python 3.10 eller senare.
+Du behöver Python 3.12 eller senare.
 
 ```bash
 git clone https://github.com/Ninosaho/trader-ninos
@@ -122,7 +122,7 @@ positioner räknas om på avklippt data och måste bli exakt desamma.
 
 Varje ändring går genom en pipeline i GitHub Actions innan den hamnar på `main`:
 
-- **CI** (`.github/workflows/ci.yml`): kodgranskning med ruff, alla tester på Python 3.10 och 3.12
+- **CI** (`.github/workflows/ci.yml`): kodgranskning med ruff, alla tester på Python 3.12 och 3.15
   med täckningsgrad, och ett röktest där Docker-imagen byggs, startas och måste svara på `/api/health`.
 - **CD** (`.github/workflows/release.yml`): när jag taggar en version (`git tag v0.2.0 && git push --tags`)
   körs testerna igen, imagen publiceras till `ghcr.io/ninosaho/trader-ninos`, en release skapas och

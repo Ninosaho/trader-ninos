@@ -13,7 +13,7 @@ varje del finns.
         │
         ▼
   pull request ─────────► CI: lint ─┐
-                          CI: tester (3.10, 3.12) ─┤
+                          CI: tester (3.12, 3.15) ─┤
                                     └─► Docker build + röktest
         │  alla gröna (branch protection kräver det)
         ▼
@@ -34,7 +34,7 @@ kontrolleras automatiskt. Här görs tre kontroller:
 | Jobb | Vad det gör | Varför |
 |---|---|---|
 | Lint | `ruff check` mot reglerna i `pyproject.toml` | Fångar oanvända variabler, odefinierade namn och vanliga buggmönster innan de körs |
-| Tester | `pytest` på Python 3.10 och 3.12, med täckningsgrad | README lovar 3.10+, så det måste provas. Ett test kontrollerar att ingen strategi kan se in i framtiden |
+| Tester | `pytest` på lägsta (3.12) och senaste (3.15) Python, med täckningsgrad | README lovar 3.12+, och Docker-imagen ska gå över till den senaste, så båda måste provas. Ett test kontrollerar att ingen strategi kan se in i framtiden |
 | Docker | Bygger imagen, startar den och anropar `/api/health` | Att koden fungerar på min dator räcker inte. Imagen är det som faktiskt levereras |
 
 Docker-jobbet körs bara om de två första är gröna (`needs:`), så att ingen tid läggs på att bygga
