@@ -38,7 +38,45 @@ def test_stock_info_from_yahoo(monkeypatch):
     assert s["dividend_yield"] == 0.025  # 5 / 200, räknat själv
     assert s["pe"] == 18.5 and s["beta"] is None  # NaN blir tomt
     assert s["forward_pe"] is None  # saknas hos Yahoo
+    assert s["source"] == "full" and s["error"] is None
 
 
 def test_stock_info_synthetic():
     assert market.stock_info("synthetic")["name"] == "Syntetisk testdata"
+
+
+class _BlockedTicker:
+    """Som när Yahoo blockerar bolagsfakta men släpper igenom kursdata."""
+
+    history_metadata = {"longName": "NVIDIA Corporation", "currency": "USD", "fullExchangeName": "NasdaqGS",
+                        "regularMarketPrice": 180.0, "fiftyTwoWeekHigh": 210.0, "fiftyTwoWeekLow": 90.0}
+
+    def __init__(self, ticker):
+        pass
+
+    @property
+    def info(self):
+        raise RuntimeError("Too Many Requests")
+
+    def history(self, period):
+        return None
+
+
+def test_stock_info_falls_back_when_info_is_blocked(monkeypatch):
+    quotes = [{"symbol": "NVDA", "sectorDisp": "Technology", "industryDisp": "Semiconductors"}]
+    fake = types.SimpleNamespace(Ticker=_BlockedTicker,
+                                 Search=lambda *a, **k: types.SimpleNamespace(quotes=quotes))
+    monkeypatch.setitem(sys.modules, "yfinance", fake)
+    s = market.stock_info("NVDA")
+    assert s["source"] == "partial" and s["name"] == "NVIDIA Corporation"
+    assert s["sector"] == "Technology" and s["high_52w"] == 210.0 and s["currency"] == "USD"
+    assert s["pe"] is None and "Too Many Requests" in s["error"]
+
+
+def test_stock_info_when_yahoo_is_down(monkeypatch):
+    def down(*_a, **_k):
+        raise ConnectionError("nere")
+
+    monkeypatch.setitem(sys.modules, "yfinance", types.SimpleNamespace(Ticker=down, Search=down))
+    s = market.stock_info("NVDA")
+    assert s["source"] == "none" and s["name"] == "NVDA" and s["error"]
