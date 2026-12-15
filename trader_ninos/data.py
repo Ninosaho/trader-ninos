@@ -95,7 +95,8 @@ def synthetic_prices(years: float = 30, seed: int = 42, annual_drift: float = 0.
     return pd.Series(start_price * np.exp(np.cumsum(r)), index=idx, name="close")
 
 
-def get_prices(source: str, start: str = "1995-01-01", end: str | None = None) -> pd.Series:
+def get_prices(source: str, start: str = "1995-01-01", end: str | None = None,
+               fresh: bool = False) -> pd.Series:
     """Välj datakälla med en sträng.
 
     'synthetic'          – brus utan fördel (standard för demo utan internet)
@@ -103,6 +104,8 @@ def get_prices(source: str, start: str = "1995-01-01", end: str | None = None) -
     'synthetic:<seed>'   – brus med valfritt seed
     sökväg som slutar på .csv – egen fil
     annat                – ticker på Yahoo Finance, t.ex. SPY eller ^OMX
+
+    fresh=True hämtar om från Yahoo i stället för att läsa den sparade kopian.
     """
     src = source.strip()
     if src.lower().startswith("synthetic"):
@@ -112,4 +115,4 @@ def get_prices(source: str, start: str = "1995-01-01", end: str | None = None) -
         return synthetic_prices(seed=int(arg) if arg.isdigit() else 42)
     if src.lower().endswith(".csv"):
         return load_csv(src)
-    return download_yahoo(src, start=start, end=end)
+    return download_yahoo(src, start=start, end=end, use_cache=not fresh)

@@ -3,141 +3,383 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0d12">
 <title>Trader Ninos</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cpath d=%22M1 13 L5 8 L9 10 L15 3%22 stroke=%22%232453d6%22 stroke-width=%222%22 fill=%22none%22/%3E%3C/svg%3E">
+<meta name="description" content="Sök aktier, se kursgrafer och nyckeltal och testa om handelsstrategier håller eller bara är tur.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%224%22 fill=%22%230a0d12%22/%3E%3Cpath d=%22M3 11.5 L6.5 7.5 L9 9.5 L13 4.5%22 stroke=%22%2334d399%22 stroke-width=%221.8%22 fill=%22none%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
 <style>
   :root {
-    --bg: #f6f7f9; --card: #fff; --ink: #16181d; --muted: #646b78; --line: #e3e6eb;
-    --accent: #2453d6; --good: #13804b; --bad: #c2362f; --warn: #a76a00;
-    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --bg: #0a0d12; --panel: #10141b; --panel2: #151a23; --line: #1e2530; --line2: #2a3340;
+    --ink: #e7ebf1; --muted: #8a94a5; --faint: #5b6575;
+    --accent: #4f8cff; --accent2: #2f6fef; --up: #22c55e; --down: #f0505a; --warn: #f5b041;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+    --radius: 12px;
   }
   * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
   body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
-  header { padding: 22px 28px 8px; }
-  header h1 { margin: 0; font-size: 22px; letter-spacing: -.01em; }
-  header p { margin: 2px 0 0; color: var(--muted); }
-  main { padding: 12px 28px 40px; display: grid; gap: 16px; max-width: 1280px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
-  .card h2 { margin: 0 0 12px; font-size: 15px; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .num, td.num, th.num { font-variant-numeric: tabular-nums; }
+  .up { color: var(--up); } .down { color: var(--down); } .muted { color: var(--muted); }
+  .hidden { display: none !important; }
+
+  /* ---------- Toppfält ---------- */
+  .topbar { position: sticky; top: 0; z-index: 20; background: rgba(10,13,18,.88); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  .topbar .in { max-width: 1320px; margin: 0 auto; padding: 10px 20px; display: flex; align-items: center; gap: 18px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 16px; letter-spacing: -.01em; white-space: nowrap; color: var(--ink); }
+  .brand svg { flex: none; }
+  .brand small { font-weight: 500; font-size: 11px; color: var(--faint); font-family: var(--mono); }
+  .search { position: relative; flex: 1; max-width: 520px; }
+  .search input { width: 100%; padding: 9px 12px 9px 36px; border-radius: 10px; border: 1px solid var(--line2); background: var(--panel); color: var(--ink); font: inherit; outline: none; }
+  .search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(79,140,255,.18); }
+  .search .icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--faint); pointer-events: none; }
+  .search input:focus ~ kbd, .search input:not(:placeholder-shown) ~ kbd { display: none; }
+  .search kbd { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font: 11px var(--mono); color: var(--faint); border: 1px solid var(--line2); border-radius: 5px; padding: 1px 6px; }
+  .suggest { position: absolute; left: 0; right: 0; top: calc(100% + 6px); background: var(--panel2); border: 1px solid var(--line2); border-radius: 10px; overflow: hidden; box-shadow: 0 16px 40px rgba(0,0,0,.45); }
+  .suggest button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 96px 1fr auto; gap: 10px; align-items: center; padding: 9px 12px; cursor: pointer; }
+  .suggest button[aria-selected=true], .suggest button:hover { background: #1c2330; }
+  .suggest .sym { font: 600 13px var(--mono); }
+  .suggest .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .suggest .ex { color: var(--faint); font-size: 12px; }
+  .suggest .empty { padding: 10px 12px; color: var(--muted); }
+  .topbar .links { margin-left: auto; display: flex; gap: 14px; font-size: 13px; white-space: nowrap; }
+  .topbar .links a { color: var(--muted); }
+
+  main { max-width: 1320px; margin: 0 auto; padding: 18px 20px 48px; display: grid; gap: 16px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { font: 500 12px var(--mono); padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line2); background: var(--panel); color: var(--muted); cursor: pointer; }
+  .chip:hover { color: var(--ink); border-color: var(--faint); }
+  .chip.active { color: var(--ink); border-color: var(--accent); background: rgba(79,140,255,.12); }
+
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; min-width: 0; }
+  .panel h2 { margin: 0; font-size: 15px; font-weight: 620; letter-spacing: -.005em; }
+  .panel .sub { color: var(--muted); font-size: 13px; margin: 3px 0 0; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+
+  /* ---------- Aktiehuvud ---------- */
+  .quote { display: flex; justify-content: space-between; align-items: end; gap: 20px; flex-wrap: wrap; }
+  .quote .tick { font: 600 12px var(--mono); color: var(--muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .tag { font: 500 11px system-ui, sans-serif; padding: 2px 7px; border-radius: 5px; background: var(--panel2); border: 1px solid var(--line2); color: var(--muted); }
+  .quote h1 { margin: 4px 0 0; font-size: 26px; line-height: 1.2; letter-spacing: -.015em; font-weight: 650; }
+  .price { text-align: right; }
+  .price .p { font-size: 32px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .price .p small { font-size: 14px; color: var(--muted); font-weight: 500; margin-left: 6px; }
+  .price .c { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .price .d { font-size: 12px; color: var(--faint); }
+  .returns { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; margin-top: 16px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .returns > div { background: var(--panel); padding: 8px 10px; white-space: nowrap; }
+  .returns .l { font-size: 11px; color: var(--faint); text-transform: uppercase; letter-spacing: .04em; }
+  .returns .v { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+
+  /* ---------- Graf ---------- */
+  .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .seg { display: inline-flex; background: var(--panel2); border: 1px solid var(--line); border-radius: 9px; padding: 2px; }
+  .seg button { all: unset; font: 600 12px system-ui, sans-serif; color: var(--muted); padding: 5px 10px; border-radius: 7px; cursor: pointer; }
+  .seg button:hover { color: var(--ink); }
+  .seg button.on { background: #222a37; color: var(--ink); }
+  .toggles { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .tg { font: 600 12px system-ui, sans-serif; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line2); background: transparent; color: var(--muted); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+  .tg i { width: 10px; height: 2px; border-radius: 2px; background: var(--c); display: inline-block; }
+  .tg.on { color: var(--ink); border-color: var(--c); }
+  .chart { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  .chart svg { display: block; width: 100%; overflow: visible; }
+  .chart svg text { font: 11px system-ui, sans-serif; fill: var(--faint); font-variant-numeric: tabular-nums; }
+  .tip { position: absolute; top: 6px; pointer-events: none; background: rgba(21,26,35,.96); border: 1px solid var(--line2); border-radius: 8px; padding: 7px 10px; font-size: 12px; white-space: nowrap; box-shadow: 0 8px 24px rgba(0,0,0,.4); z-index: 2; }
+  .tip .t { color: var(--muted); margin-bottom: 3px; font-weight: 600; }
+  .tip .r { display: flex; justify-content: space-between; gap: 14px; font-variant-numeric: tabular-nums; }
+  .tip .r span:first-child::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--c); margin-right: 6px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; background: var(--c); }
+  .stats { display: flex; gap: 6px 18px; flex-wrap: wrap; margin-top: 10px; font-size: 12px; color: var(--muted); }
+  .stats b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .compare { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .compare .lbl { font-size: 12px; color: var(--muted); margin-right: 4px; }
+  .cchip { font: 600 12px var(--mono); padding: 4px 6px 4px 10px; border-radius: 999px; border: 1px solid var(--c); color: var(--ink); display: inline-flex; align-items: center; gap: 6px; }
+  .cchip button { all: unset; cursor: pointer; color: var(--muted); padding: 0 4px; font-size: 14px; line-height: 1; }
+  .cchip button:hover { color: var(--ink); }
+  .compare .search { flex: 0 1 220px; }
+  .compare .search input { padding: 5px 10px 5px 28px; font-size: 13px; border-radius: 8px; }
+  .compare .search .icon { left: 9px; }
+
+  /* ---------- Nyckeltal ---------- */
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .facts > div { background: var(--panel); padding: 9px 12px; min-width: 0; }
+  .facts .l { font-size: 11px; color: var(--faint); text-transform: uppercase; letter-spacing: .04em; }
+  .facts .v { font-weight: 600; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .facts .wide { grid-column: span 2; }
+  .range52 { margin: 14px 0 4px; }
+  .range52 .bar { position: relative; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--down), var(--warn), var(--up)); opacity: .85; margin: 6px 0; }
+  .range52 .dot { position: absolute; top: 50%; width: 12px; height: 12px; border-radius: 50%; background: var(--ink); border: 2px solid var(--bg); transform: translate(-50%, -50%); }
+  .range52 .ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .about { margin-top: 14px; font-size: 13px; color: #c3cad5; line-height: 1.6; }
+  .about .src { color: var(--faint); font-size: 11px; margin-top: 6px; }
+
+  /* ---------- Formulär och knappar ---------- */
   .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
-  label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
-  input, select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); min-width: 0; }
-  input[type=number] { width: 90px; }
-  button { font: inherit; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
-  button.ghost { background: #fff; color: var(--accent); }
-  button:disabled { opacity: .5; cursor: wait; }
-  .status { color: var(--muted); font-size: 13px; min-height: 20px; margin-top: 8px; }
-  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
-  .kpi { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
-  .kpi .v { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .kpi .l { font-size: 12px; color: var(--muted); }
-  .verdict { margin: 12px 0 0; padding: 10px 12px; border-left: 3px solid var(--accent); background: #f0f4ff; border-radius: 4px; }
-  .funnel .bar { display: grid; grid-template-columns: 300px 1fr 50px; gap: 10px; align-items: center; margin: 5px 0; font-size: 13px; }
-  .funnel .track { height: 14px; background: #eef0f4; border-radius: 3px; overflow: hidden; }
-  .funnel .fill { height: 100%; background: var(--accent); }
-  .funnel .n { text-align: right; font-variant-numeric: tabular-nums; }
+  label.f { display: grid; gap: 4px; font-size: 11px; color: var(--faint); text-transform: uppercase; letter-spacing: .04em; }
+  input.in, select.in { font: inherit; font-size: 14px; padding: 7px 10px; border: 1px solid var(--line2); border-radius: 8px; background: var(--panel2); color: var(--ink); min-width: 0; text-transform: none; letter-spacing: 0; }
+  input.in:focus, select.in:focus { outline: none; border-color: var(--accent); }
+  input[type=number].in { width: 96px; }
+  .btn { font: 600 14px system-ui, sans-serif; padding: 9px 16px; border-radius: 9px; border: 1px solid var(--accent2); background: var(--accent2); color: #fff; cursor: pointer; white-space: nowrap; }
+  .btn:hover { background: var(--accent); }
+  .btn.ghost { background: transparent; color: var(--ink); border-color: var(--line2); }
+  .btn.ghost:hover { border-color: var(--faint); }
+  .btn.sm { padding: 5px 10px; font-size: 12px; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  details.adv summary { cursor: pointer; color: var(--muted); font-size: 13px; margin: 12px 0 0; list-style: none; }
+  details.adv summary::-webkit-details-marker { display: none; }
+  details.adv summary::before { content: "▸ "; }
+  details.adv[open] summary::before { content: "▾ "; }
+  details.adv .row { margin-top: 10px; }
+  .status { color: var(--muted); font-size: 13px; min-height: 20px; margin-top: 10px; }
+  .status.err { color: var(--down); }
+  .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--line2); border-top-color: var(--accent); border-radius: 50%; animation: sp .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  .sk { background: linear-gradient(90deg, var(--panel2) 25%, #1b212c 50%, var(--panel2) 75%); background-size: 200% 100%; animation: sh 1.3s infinite; border-radius: 6px; color: transparent !important; }
+  @keyframes sh { to { background-position: -200% 0; } }
+
+  /* ---------- Strategilabb ---------- */
+  .lab-intro { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 14px 0 4px; counter-reset: k; }
+  .lab-intro > div { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 12px; color: var(--muted); counter-increment: k; }
+  .lab-intro > div b { display: block; color: var(--ink); font-size: 13px; margin-bottom: 2px; }
+  .lab-intro > div b::before { content: counter(k) ". "; color: var(--accent); }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+  .kpi { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 11px 13px; }
+  .kpi .v { font-size: 21px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .kpi .l { font-size: 12px; color: var(--muted); line-height: 1.35; margin-top: 2px; }
+  .verdict { margin: 14px 0 0; padding: 12px 14px; border-left: 3px solid var(--accent); background: rgba(79,140,255,.08); border-radius: 6px; font-size: 14px; }
+  .verdict.pass { border-color: var(--up); background: rgba(34,197,94,.08); }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; margin-top: 20px; }
+  h3 { margin: 0 0 10px; font-size: 13px; font-weight: 620; color: var(--ink); }
+  .funnel .bar { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 34px; gap: 10px; align-items: center; margin: 7px 0; font-size: 13px; color: #c3cad5; }
+  .funnel .track { height: 10px; background: var(--panel2); border-radius: 5px; overflow: hidden; }
+  .funnel .fill { height: 100%; background: linear-gradient(90deg, var(--accent2), var(--accent)); border-radius: 5px; }
+  .funnel .n { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .note { color: var(--faint); font-size: 12px; margin: 8px 0 0; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  th { color: var(--muted); font-weight: 500; cursor: pointer; user-select: none; position: sticky; top: 0; background: #fff; }
-  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-  .scroll { max-height: 460px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
-  .ok { color: var(--good); } .no { color: var(--bad); } .na { color: #b4b9c2; }
-  .pos { color: var(--good); } .neg { color: var(--bad); }
-  code { font-family: var(--mono); font-size: 12px; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } .funnel .bar { grid-template-columns: 1fr 1fr 40px; } }
-  svg text { font: 11px system-ui, sans-serif; fill: var(--muted); }
-  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; margin-top: 6px; }
-  .legend span::before { content: ""; display: inline-block; width: 10px; height: 3px; margin-right: 5px; vertical-align: middle; background: var(--c); }
-  .hidden { display: none; }
-  .note { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--faint); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; cursor: pointer; user-select: none; position: sticky; top: 0; background: var(--panel); z-index: 1; }
+  tr:hover td { background: rgba(255,255,255,.015); }
+  td.num, th.num { text-align: right; }
+  .scroll { max-height: 460px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+  .ok { color: var(--up); } .no { color: var(--down); } .na { color: var(--faint); }
+  code { font-family: var(--mono); font-size: 12px; color: #c3cad5; }
+  .tablehead { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin: 22px 0 10px; }
+  .tablehead h3 { margin: 0; }
+  .check { display: inline-flex; gap: 7px; align-items: center; font-size: 13px; color: var(--muted); cursor: pointer; }
+
+  footer { max-width: 1320px; margin: 0 auto; padding: 8px 20px 40px; color: var(--faint); font-size: 12px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+  @media (max-width: 1060px) {
+    .layout { grid-template-columns: 1fr; }
+    .lab-intro { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 760px) {
+    .topbar .in { padding: 10px 14px; gap: 10px; flex-wrap: wrap; }
+    .topbar .links { display: none; }
+    .search { order: 3; flex-basis: 100%; max-width: none; }
+    .search kbd { display: none; }
+    main { padding: 14px 12px 40px; gap: 12px; }
+    .panel { padding: 14px; }
+    .quote h1 { font-size: 21px; }
+    .price { text-align: left; }
+    .price .p { font-size: 28px; }
+    .returns { grid-template-columns: repeat(4, 1fr); }
+    .returns > div:nth-child(n+5) { display: none; }
+    .grid2 { grid-template-columns: 1fr; }
+    .lab-intro { display: flex; overflow-x: auto; margin: 14px -14px 4px; padding: 0 14px 4px; scrollbar-width: none; }
+    .lab-intro > div { flex: 0 0 220px; }
+    .suggest button { grid-template-columns: 84px 1fr; }
+    .suggest .ex { display: none; }
+    .chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 -12px; padding: 0 12px 2px; scrollbar-width: none; }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip { flex: none; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <h1>Trader Ninos</h1>
-  <p>Testar handelsstrategier på historisk data och avgör om resultatet håller eller bara är tur.</p>
+<header class="topbar">
+  <div class="in">
+    <a class="brand" href="/" aria-label="Trader Ninos startsida">
+      <svg width="26" height="26" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="4" fill="#151a23"/><path d="M3 11.5 L6.5 7.5 L9 9.5 L13 4.5" stroke="#34d399" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Trader Ninos <small id="ver"></small>
+    </a>
+    <div class="search" id="mainsearch">
+      <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" placeholder="Sök aktie, t.ex. Nvidia, Volvo eller SPY" autocomplete="off" spellcheck="false" aria-label="Sök aktie">
+      <kbd>/</kbd>
+      <div class="suggest hidden" role="listbox"></div>
+    </div>
+    <nav class="links">
+      <a href="#lab">Strategilabb</a>
+      <a href="#paper">Demohandel</a>
+      <a href="https://github.com/Ninosaho/trader-ninos" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </div>
 </header>
+
 <main>
-  <section class="card">
-    <h2>1. Kör forskning</h2>
-    <div class="row">
-      <label>Datakälla
-        <input id="source" list="sources" value="synthetic" style="width:170px">
-        <datalist id="sources">
-          <option value="synthetic">Syntetisk utan fördel</option>
-          <option value="synthetic:trend">Syntetisk med inbyggd trend</option>
-          <option value="SPY">S&amp;P 500 (ETF)</option>
-          <option value="^OMX">OMXS30</option>
-          <option value="QQQ">Nasdaq 100 (ETF)</option>
-        </datalist>
-      </label>
-      <label>Från datum <input id="start" value="1995-01-01" style="width:110px"></label>
-      <label>Courtage (bp) <input id="comm" type="number" value="3" step="0.5" min="0"></label>
-      <label>Slippage (bp) <input id="slip" type="number" value="5" step="0.5" min="0"></label>
-      <label>Permutationer <input id="perms" type="number" value="500" step="100" min="50"></label>
-      <button id="run">Kör alla strategier</button>
+  <div class="chips" id="quick"></div>
+
+  <!-- Aktiehuvud -->
+  <section class="panel" id="quote">
+    <div class="quote">
+      <div style="min-width:0">
+        <div class="tick"><span id="qsym">–</span><span class="tag" id="qex"></span><span class="tag hidden" id="qsector"></span></div>
+        <h1 id="qname" class="sk">Laddar aktie</h1>
+      </div>
+      <div class="price">
+        <div class="p" id="qprice"><span class="sk">000,00</span></div>
+        <div class="c" id="qchg"></div>
+        <div class="d" id="qdate"></div>
+      </div>
     </div>
+    <div class="returns" id="qret"></div>
+    <div class="status err hidden" id="qerr"></div>
+  </section>
+
+  <div class="layout">
+    <!-- Kursgraf -->
+    <section class="panel">
+      <div class="toolbar">
+        <div class="seg" id="ranges"></div>
+        <div class="toggles">
+          <button class="tg" data-ma="50" style="--c:#f5b041"><i></i>MA 50</button>
+          <button class="tg" data-ma="200" style="--c:#c084fc"><i></i>MA 200</button>
+          <button class="tg" id="logbtn" style="--c:var(--accent)" title="Logaritmisk skala: lika stora procentuella rörelser blir lika höga">Log</button>
+        </div>
+      </div>
+      <div class="chart" id="pricechart" style="height:380px"></div>
+      <div class="stats" id="pstats"></div>
+      <div class="compare">
+        <span class="lbl">Jämför med</span>
+        <span id="cmpchips" style="display:contents"></span>
+        <div class="search" id="cmpsearch">
+          <svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <input type="search" placeholder="Lägg till aktie" autocomplete="off" spellcheck="false" aria-label="Lägg till aktie att jämföra med">
+          <div class="suggest hidden" role="listbox"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Nyckeltal -->
+    <aside class="panel">
+      <div class="head" style="margin-bottom:12px"><h2>Nyckeltal</h2><span class="muted" style="font-size:12px" id="fcur"></span></div>
+      <div class="facts" id="facts"></div>
+      <div class="range52" id="r52"></div>
+      <div class="about" id="about"></div>
+    </aside>
+  </div>
+
+  <!-- Strategilabb -->
+  <section class="panel" id="lab">
+    <div class="head" style="margin-bottom:0">
+      <div>
+        <h2>Strategilabb: håller strategierna på <span id="labsym">aktien</span>?</h2>
+        <p class="sub">73 varianter av sju kända strategier testas på kurshistoriken. Plattformen försöker aktivt bevisa att varje bra resultat bara är tur.</p>
+      </div>
+      <button class="btn" id="run">Testa alla strategier</button>
+    </div>
+    <div class="lab-intro">
+      <div><b>Ny data</b>Inställningar väljs på de första 70 %, prövas på resten. Sharpe ≥ 0,5.</div>
+      <div><b>Bättre än tur</b>Deflated Sharpe tar hänsyn till att 73 försök gjorts.</div>
+      <div><b>Tillräckligt många affärer</b>Minst 30, annars säger resultatet ingenting.</div>
+      <div><b>Slår slumpen</b>Testperioden blandas om 500 gånger: mönstret måste vara äkta.</div>
+      <div><b>Stabil</b>Bootstrap spelar om perioden tusentals gånger.</div>
+    </div>
+    <details class="adv">
+      <summary>Inställningar</summary>
+      <div class="row">
+        <label class="f">Från datum <input class="in" id="start" value="1990-01-01" style="width:120px"></label>
+        <label class="f">Courtage (bp) <input class="in" id="comm" type="number" value="3" step="0.5" min="0"></label>
+        <label class="f">Slippage (bp) <input class="in" id="slip" type="number" value="5" step="0.5" min="0"></label>
+        <label class="f">Permutationer <input class="in" id="perms" type="number" value="500" step="100" min="50" max="1000"></label>
+      </div>
+      <p class="note">1 bp = 0,01 %. Kostnaderna dras vid varje köp och sälj.</p>
+    </details>
     <div class="status" id="rstatus"></div>
+
+    <div id="results" class="hidden">
+      <div class="kpis" id="kpis" style="margin-top:14px"></div>
+      <p class="verdict" id="verdict"></p>
+      <div class="grid2">
+        <div>
+          <h3>Tratt: hur många varianter klarar varje krav</h3>
+          <div class="funnel" id="funnel"></div>
+          <p class="note">Monte Carlo-testen körs bara på varianter som klarat de tre första kraven.</p>
+        </div>
+        <div>
+          <h3>Walk-forward: inställningarna väljs om varje år med bara den data som fanns då</h3>
+          <div class="chart" id="wfchart" style="height:260px"></div>
+        </div>
+      </div>
+      <div class="tablehead"><h3>Strategifamiljer (walk-forward)</h3></div>
+      <div class="scroll" style="max-height:none"><table id="famtable"></table></div>
+      <div class="tablehead">
+        <h3>Alla 73 varianter</h3>
+        <label class="check"><input type="checkbox" id="onlycand"> Visa bara de som gick vidare till Monte Carlo</label>
+      </div>
+      <div class="scroll"><table id="vartable"></table></div>
+    </div>
   </section>
 
-  <section class="card hidden" id="results">
-    <h2>2. Resultat</h2>
-    <div class="kpis" id="kpis"></div>
-    <p class="verdict" id="verdict"></p>
-    <div class="grid2" style="margin-top:16px">
+  <!-- Demohandel -->
+  <section class="panel" id="paper">
+    <div class="head">
       <div>
-        <h2>Tratt: hur många varianter klarar varje krav</h2>
-        <div class="funnel" id="funnel"></div>
-        <p class="note">Monte Carlo-testen körs bara på varianter som klarat de tre första kraven.</p>
-      </div>
-      <div>
-        <h2>Walk-forward: inställningar väljs om varje år med bara historisk data</h2>
-        <div id="wfchart"></div>
+        <h2>Demohandel på <span id="papersym">aktien</span></h2>
+        <p class="sub">Spela upp historiken dag för dag med låtsaspengar och riktiga kostnader. Inga riktiga pengar.</p>
       </div>
     </div>
-    <h2 style="margin-top:18px">Strategifamiljer (walk-forward)</h2>
-    <div class="scroll" style="max-height:none"><table id="famtable"></table></div>
-    <div class="row" style="margin:18px 0 8px; justify-content:space-between">
-      <h2 style="margin:0">Alla varianter</h2>
-      <label style="flex-direction:row; display:flex; gap:6px; align-items:center"><input type="checkbox" id="onlycand"> Visa bara de som gick vidare till Monte Carlo</label>
-    </div>
-    <div class="scroll"><table id="vartable"></table></div>
-  </section>
-
-  <section class="card">
-    <h2>3. Demohandel (simulerad, inga riktiga pengar)</h2>
     <div class="row">
-      <label>Strategi <select id="pstrat"></select></label>
-      <span id="pparams" class="row" style="gap:8px"></span>
-      <label>Startdatum <input id="pdate" placeholder="tomt = 3 år före slutet" style="width:170px"></label>
-      <label>Kapital (kr) <input id="pcap" type="number" value="100000" step="10000" style="width:110px"></label>
-      <button id="pstart">Starta demokonto</button>
+      <label class="f">Strategi <select class="in" id="pstrat"></select></label>
+      <span id="pparams" class="row" style="gap:10px"></span>
+      <label class="f">Startdatum <input class="in" id="pdate" placeholder="3 år före slutet" style="width:150px"></label>
+      <label class="f">Kapital (kr) <input class="in" id="pcap" type="number" value="100000" step="10000" style="width:120px"></label>
+      <button class="btn" id="pstart">Starta demokonto</button>
     </div>
-    <div class="row" style="margin-top:10px">
-      <button class="ghost" data-step="1" disabled>+1 dag</button>
-      <button class="ghost" data-step="21" disabled>+1 månad</button>
-      <button class="ghost" data-step="252" disabled>+1 år</button>
-      <button class="ghost" data-step="100000" disabled>Till slutet</button>
+    <div class="row" style="margin-top:12px">
+      <button class="btn ghost sm" data-step="1" disabled>+1 dag</button>
+      <button class="btn ghost sm" data-step="21" disabled>+1 månad</button>
+      <button class="btn ghost sm" data-step="252" disabled>+1 år</button>
+      <button class="btn ghost sm" data-step="100000" disabled>Till slutet</button>
     </div>
     <div class="status" id="pstatus"></div>
-    <div id="paper" class="hidden">
+    <div id="paperout" class="hidden">
       <div class="kpis" id="pkpis"></div>
-      <div id="pchart" style="margin-top:12px"></div>
-      <h2 style="margin-top:12px">Senaste order</h2>
+      <div class="chart" id="pchart" style="height:240px; margin-top:16px"></div>
+      <div class="tablehead"><h3>Senaste order</h3></div>
       <div class="scroll" style="max-height:240px"><table id="orders"></table></div>
     </div>
   </section>
 </main>
 
+<footer>
+  <span>Inte investeringsrådgivning. Kursdata från Yahoo Finance, kan vara fördröjd. Historisk avkastning är ingen garanti för framtida avkastning.</span>
+  <span>Byggd av Ninos Aho · <a href="https://github.com/Ninosaho/trader-ninos" target="_blank" rel="noopener">Källkod</a></span>
+</footer>
+
 <script>
-const $ = (s) => document.querySelector(s);
-const esc = (v) => String(v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const pct = (x, d = 1) => (x * 100).toFixed(d).replace(".", ",") + " %";
-const num = (x, d = 2) => Number(x).toFixed(d).replace(".", ",");
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = (x, d = 2) => x == null || !isFinite(x) ? "–" : Number(x).toLocaleString("sv-SE", { minimumFractionDigits: d, maximumFractionDigits: d });
+const pct = (x, d = 1, sign = false) => x == null || !isFinite(x) ? "–" : (sign && x > 0 ? "+" : "") + fmt(x * 100, d) + " %";
 const kr = (x) => Math.round(x).toLocaleString("sv-SE") + " kr";
-const COLORS = ["#16181d", "#2453d6", "#13804b", "#c2362f", "#a76a00", "#7a3fc2", "#0f8a94", "#b0447a"];
-let STRATS = [], REPORT = null, SESSION = null, sortKey = "oos", sortDir = -1;
+const whole = (x) => Math.abs(x - Math.round(x)) < 1e-6;
+const cls = (x) => x > 0 ? "up" : x < 0 ? "down" : "";
+const priceFmt = (v) => fmt(v, Math.abs(v) >= 10000 ? 0 : Math.abs(v) >= 1 ? 2 : 4);
+function big(x, cur = "") {
+  if (x == null || !isFinite(x)) return "–";
+  const a = Math.abs(x), u = [[1e12, "bn"], [1e9, "mdr"], [1e6, "mn"]].find(([d]) => a >= d);
+  return (u ? fmt(x / u[0], a / u[0] >= 100 ? 0 : 1) + " " + u[1] : fmt(x, 0)) + (cur ? " " + cur : "");
+}
+const MONTHS = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
+const dlong = (d) => `${+d.slice(8, 10)} ${MONTHS[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
+const PALETTE = ["#4f8cff", "#34d399", "#f472b6", "#f5b041", "#22d3ee", "#c084fc", "#fb7185", "#a3e635"];
 
 async function api(path, body) {
   const res = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
@@ -149,54 +391,327 @@ async function api(path, body) {
   return data;
 }
 
-// ---------- Linjediagram i SVG ----------
-function lineChart(el, dates, series, { log = false, height = 260 } = {}) {
-  const W = Math.max(el.clientWidth || 560, 320), H = height, L = 48, R = 10, T = 10, B = 24;
-  const names = Object.keys(series);
-  const tf = log ? Math.log : (v) => v;
-  const all = names.flatMap(n => series[n]).filter(v => v > 0 || !log);
-  let lo = Math.min(...all.map(tf)), hi = Math.max(...all.map(tf));
-  if (hi === lo) { hi += 1; lo -= 1; }
-  const n = dates.length;
-  const x = (i) => L + (W - L - R) * (n > 1 ? i / (n - 1) : 0);
-  const y = (v) => T + (H - T - B) * (1 - (tf(Math.max(v, 1e-9)) - lo) / (hi - lo));
-  let svg = `<svg width="100%" viewBox="0 0 ${W} ${H}" role="img">`;
-  for (let k = 0; k <= 4; k++) {
-    const val = log ? Math.exp(lo + (hi - lo) * k / 4) : lo + (hi - lo) * k / 4;
-    const yy = y(val);
-    svg += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#eef0f4"/>`;
-    svg += `<text x="${L - 6}" y="${yy + 4}" text-anchor="end">${val >= 1000 ? Math.round(val / 1000) + "k" : num(val, val < 10 ? 2 : 0)}</text>`;
+/* =====================================================================
+   Linjediagram i SVG med hårkors. Används för kursgrafen, walk-forward
+   och demohandeln.
+   ===================================================================== */
+function niceTicks(lo, hi, n = 5) {
+  const span = hi - lo || Math.abs(hi) || 1, raw = span / n, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * p).find(s => s >= raw);
+  const out = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(+v.toFixed(10));
+  return out;
+}
+function logTicks(a, b) {
+  for (const steps of [[1, 2, 5], [1, 3], [1]]) {
+    const out = [];
+    for (let e = Math.floor(Math.log10(a)) - 1; e <= Math.ceil(Math.log10(b)); e++) steps.forEach(m => { const v = m * 10 ** e; if (v >= a && v <= b) out.push(v); });
+    if (out.length <= 6) return out.length >= 2 ? out : niceTicks(a, b, 4);
   }
-  let lastYear = null;
-  const y0 = +dates[0].slice(0, 4), every = Math.max(1, Math.ceil((+dates[n - 1].slice(0, 4) - y0) / 8));
-  dates.forEach((d, i) => {
-    const yr = d.slice(0, 4);
-    if (yr !== lastYear) {
-      if (lastYear !== null && (+yr - y0) % every === 0) svg += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${yr}</text>`;
-      lastYear = yr;
-    }
+  return [];
+}
+function drawChart(el, opts) {
+  el._opts = opts;
+  const { dates, series, yfmt = priceFmt, log = false, zero = false } = opts;
+  const W = Math.max(el.clientWidth, 280), H = Math.max((el.clientHeight || 300) - (opts.legend ? 34 : 0), 140);
+  const L = 6, R = 58, T = 10, B = 24, n = dates.length;
+  if (n < 2) { el.innerHTML = '<p class="note">För lite data att rita.</p>'; return; }
+  const tf = log ? (v) => Math.log(Math.max(v, 1e-9)) : (v) => v, inv = log ? Math.exp : (v) => v;
+  let lo = Infinity, hi = -Infinity;
+  series.forEach(s => s.values.forEach(v => { if (v != null && isFinite(v) && (!log || v > 0)) { lo = Math.min(lo, tf(v)); hi = Math.max(hi, tf(v)); } }));
+  if (zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+  if (!isFinite(lo)) { el.innerHTML = ""; return; }
+  const pad = (hi - lo || 1) * 0.06; lo -= pad; hi += pad;
+  const X = (i) => L + (W - L - R) * i / (n - 1);
+  const Y = (v) => T + (H - T - B) * (1 - (tf(v) - lo) / (hi - lo));
+  const uid = Math.random().toString(36).slice(2, 8);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Diagram">`;
+  svg += `<defs>${series.map((s, k) => s.area ? `<linearGradient id="g${uid}${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.color}" stop-opacity=".28"/><stop offset="1" stop-color="${s.color}" stop-opacity="0"/></linearGradient>` : "").join("")}</defs>`;
+  // y-axel
+  const ticks = log ? logTicks(inv(lo), inv(hi)) : niceTicks(lo, hi, 5);
+  ticks.forEach(v => {
+    const y = Y(v); if (y < T - 1 || y > H - B + 1) return;
+    svg += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="${zero && Math.abs(v) < 1e-12 ? "#3a4452" : "#19202a"}"/><text x="${W - R + 8}" y="${y + 4}">${yfmt(v)}</text>`;
   });
-  names.forEach((name, k) => {
-    const pts = series[name].map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
-    svg += `<polyline fill="none" stroke="${COLORS[k % COLORS.length]}" stroke-width="${k === 0 ? 2 : 1.4}" points="${pts}"/>`;
+  // x-axel
+  const days = (Date.parse(dates[n - 1]) - Date.parse(dates[0])) / 864e5;
+  const xl = (d) => days < 120 ? `${+d.slice(8, 10)} ${MONTHS[+d.slice(5, 7) - 1]}` : days < 800 ? `${MONTHS[+d.slice(5, 7) - 1]} ${d.slice(2, 4)}` : d.slice(0, 4);
+  // Etiketter vid årsskiften (långa perioder) eller månadsskiften, glesade så att de inte krockar
+  const nt = Math.max(2, Math.min(7, Math.floor((W - R) / 90)));
+  const unit = days < 120 ? null : days < 800 ? 7 : 4;
+  let marks = [];
+  if (unit) for (let i = 1; i < n; i++) if (dates[i].slice(0, unit) !== dates[i - 1].slice(0, unit)) marks.push(i);
+  if (marks.length < 2) marks = Array.from({ length: nt }, (_, k) => Math.round((n - 1) * (k + 0.5) / nt));
+  const every = Math.ceil(marks.length / nt);
+  marks.filter((_, k) => k % every === 0).forEach(i => {
+    if (X(i) > 24 && X(i) < W - R - 16) svg += `<text x="${X(i)}" y="${H - 6}" text-anchor="middle">${xl(dates[i])}</text>`;
   });
-  svg += `</svg><div class="legend">${names.map((nm, k) => `<span style="--c:${COLORS[k % COLORS.length]}">${esc(nm)}</span>`).join("")}</div>`;
+  // linjer
+  series.forEach((s, k) => {
+    let d = "", pen = false, first = null, last = null;
+    s.values.forEach((v, i) => {
+      if (v == null || !isFinite(v) || (log && v <= 0)) { pen = false; return; }
+      d += `${pen ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`; pen = true;
+      if (first == null) first = i; last = i;
+    });
+    if (s.area && first != null) svg += `<path d="${d}L${X(last).toFixed(1)},${H - B}L${X(first).toFixed(1)},${H - B}Z" fill="url(#g${uid}${k})"/>`;
+    svg += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 1.6}" stroke-linejoin="round" ${s.dash ? `stroke-dasharray="${s.dash}"` : ""}/>`;
+  });
+  svg += `<line class="xh" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="#4a5566" stroke-dasharray="3 3" visibility="hidden"/>`;
+  svg += series.map((s, k) => `<circle class="xd" data-k="${k}" r="3.5" fill="${s.color}" stroke="#0a0d12" stroke-width="2" visibility="hidden"/>`).join("");
+  svg += `</svg><div class="tip hidden"></div>`;
+  if (opts.legend) svg += `<div class="legend">${series.filter(s => !s.nolegend).map(s => `<span style="--c:${s.color}">${esc(s.name)}</span>`).join("")}</div>`;
   el.innerHTML = svg;
+  const svgEl = $("svg", el), tip = $(".tip", el), xh = $(".xh", el), dots = $$(".xd", el);
+  const move = (ev) => {
+    const r = svgEl.getBoundingClientRect();
+    const px = (ev.clientX - r.left) * (W / r.width);
+    const i = Math.max(0, Math.min(n - 1, Math.round((px - L) / (W - L - R) * (n - 1))));
+    xh.setAttribute("x1", X(i)); xh.setAttribute("x2", X(i)); xh.setAttribute("visibility", "visible");
+    let rows = "";
+    series.forEach((s, k) => {
+      const v = s.values[i], dot = dots[k];
+      if (v == null || !isFinite(v)) { dot.setAttribute("visibility", "hidden"); return; }
+      dot.setAttribute("cx", X(i)); dot.setAttribute("cy", Y(v)); dot.setAttribute("visibility", "visible");
+      if (!s.notip) rows += `<div class="r"><span style="--c:${s.color}">${esc(s.name)}</span><b>${(s.tipfmt || opts.tipfmt || yfmt)(v)}</b></div>`;
+    });
+    tip.innerHTML = `<div class="t">${dlong(dates[i])}</div>${rows}`;
+    tip.classList.remove("hidden");
+    const left = X(i) * (r.width / W);
+    tip.style.left = (left > r.width / 2 ? left - tip.offsetWidth - 12 : left + 12) + "px";
+  };
+  const leave = () => { tip.classList.add("hidden"); xh.setAttribute("visibility", "hidden"); dots.forEach(d => d.setAttribute("visibility", "hidden")); };
+  svgEl.addEventListener("pointermove", move);
+  svgEl.addEventListener("pointerdown", move);
+  svgEl.addEventListener("pointerleave", leave);
+}
+let resizeT;
+window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => $$(".chart").forEach(el => el._opts && drawChart(el, el._opts)), 120); });
+
+/* =====================================================================
+   Sök med förslag
+   ===================================================================== */
+function setupSearch(root, onPick) {
+  const input = $("input", root), box = $(".suggest", root);
+  let items = [], sel = -1, t, seq = 0;
+  const close = () => { box.classList.add("hidden"); sel = -1; };
+  const render = () => {
+    box.innerHTML = items.length ? items.map((it, k) => `<button type="button" role="option" aria-selected="${k === sel}" data-k="${k}"><span class="sym">${esc(it.symbol)}</span><span class="nm">${esc(it.name)}</span><span class="ex">${esc(it.exchange)}</span></button>`).join("")
+      : `<div class="empty">Inga träffar. Prova en ticker, t.ex. AAPL eller ERIC-B.ST</div>`;
+    box.classList.remove("hidden");
+  };
+  const pick = (it) => { input.value = ""; close(); input.blur(); onPick(it.symbol); };
+  input.addEventListener("input", () => {
+    clearTimeout(t);
+    const q = input.value.trim();
+    if (!q) { close(); return; }
+    t = setTimeout(async () => {
+      const my = ++seq;
+      try { const r = await api(`/api/search?q=${encodeURIComponent(q)}`); if (my === seq) { items = r; sel = r.length ? 0 : -1; render(); } }
+      catch { items = []; }
+    }, 180);
+  });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (!items.length) return; sel = (sel + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length; render(); }
+    else if (e.key === "Enter") {
+      e.preventDefault();
+      if (sel >= 0 && items[sel]) pick(items[sel]);
+      else if (input.value.trim()) pick({ symbol: input.value.trim().toUpperCase() });
+    } else if (e.key === "Escape") { close(); input.blur(); }
+  });
+  box.addEventListener("pointerdown", (e) => { const b = e.target.closest("button[data-k]"); if (b) { e.preventDefault(); pick(items[+b.dataset.k]); } });
+  input.addEventListener("blur", () => setTimeout(close, 120));
 }
 
-// ---------- Forskning ----------
+/* =====================================================================
+   Aktievy
+   ===================================================================== */
+const QUICK = [["NVDA", "NVDA"], ["AAPL", "AAPL"], ["TSLA", "TSLA"], ["MSFT", "MSFT"], ["SPY", "S&P 500"], ["^OMX", "OMXS30"], ["VOLV-B.ST", "Volvo B"], ["ERIC-B.ST", "Ericsson"], ["BTC-USD", "Bitcoin"], ["synthetic:trend", "Testdata"]];
+const RANGES = [["1M", 1], ["3M", 3], ["6M", 6], ["i år", "ytd"], ["1 år", 12], ["5 år", 60], ["Max", null]];
+const state = { sym: null, info: null, px: null, range: "1 år", ma: new Set(), log: false, cmp: [], cmpData: {} };
+
+function cutoff(lastDate, r) {
+  if (r == null) return "0000";
+  const d = new Date(lastDate + "T00:00:00Z");
+  if (r === "ytd") return `${d.getUTCFullYear()}-01-01`;
+  d.setUTCMonth(d.getUTCMonth() - r);
+  return d.toISOString().slice(0, 10);
+}
+const idxFrom = (dates, from) => { let lo = 0, hi = dates.length; while (lo < hi) { const m = (lo + hi) >> 1; dates[m] < from ? lo = m + 1 : hi = m; } return Math.min(lo, dates.length - 1); };
+function sma(vals, w) { const out = new Array(vals.length).fill(null); let s = 0; for (let i = 0; i < vals.length; i++) { s += vals[i]; if (i >= w) s -= vals[i - w]; if (i >= w - 1) out[i] = s / w; } return out; }
+
+async function loadStock(sym, { push = true } = {}) {
+  sym = sym.trim();
+  if (!sym) return;
+  state.sym = sym; state.info = null; state.px = null;
+  if (push) history.replaceState(null, "", `?t=${encodeURIComponent(sym)}`);
+  document.title = `${sym} · Trader Ninos`;
+  $$("#quick .chip").forEach(c => c.classList.toggle("active", c.dataset.s.toUpperCase() === sym.toUpperCase()));
+  $("#qsym").textContent = sym.toUpperCase(); $("#qex").textContent = ""; $("#qex").classList.add("hidden"); $("#qsector").classList.add("hidden");
+  $("#qname").textContent = "Laddar aktie"; $("#qname").classList.add("sk");
+  $("#qprice").innerHTML = '<span class="sk">000,00</span>'; $("#qchg").textContent = ""; $("#qdate").textContent = "";
+  $("#qerr").classList.add("hidden"); $("#qret").innerHTML = "";
+  $("#pricechart").innerHTML = '<div class="sk" style="height:100%"></div>'; $("#pstats").innerHTML = "";
+  $("#facts").innerHTML = Array.from({ length: 10 }, () => '<div><div class="l sk">nyckeltal</div><div class="v sk">000</div></div>').join("");
+  $("#r52").innerHTML = ""; $("#about").innerHTML = "";
+  ["#labsym", "#papersym"].forEach(s => $(s).textContent = sym.toUpperCase());
+  $("#results").classList.add("hidden"); $("#rstatus").textContent = ""; $("#paperout").classList.add("hidden"); $("#pstatus").textContent = "";
+  $$("[data-step]").forEach(b => b.disabled = true);
+
+  const pInfo = api(`/api/stock/${encodeURIComponent(sym)}`).catch(() => ({ symbol: sym, name: sym }));
+  try {
+    const px = await api(`/api/prices/${encodeURIComponent(sym)}`);
+    if (state.sym !== sym) return;
+    state.px = px;
+  } catch (e) {
+    if (state.sym !== sym) return;
+    $("#qname").classList.remove("sk"); $("#qname").textContent = sym.toUpperCase();
+    $("#qprice").textContent = ""; $("#pricechart").innerHTML = '<p class="note" style="padding:40px 0;text-align:center">Ingen kursdata att visa.</p>'; $("#facts").innerHTML = '<p class="note">Inga nyckeltal.</p>';
+    const q = $("#qerr"); q.classList.remove("hidden");
+    q.textContent = `Kunde inte hämta kurser för ${sym}. ${e.message.replace(/\.?\s*$/, ".")} Kontrollera tickern, t.ex. VOLV-B.ST för Volvo, eller välj en aktie ovan.`;
+    return;
+  }
+  renderPriceChart(); renderReturns();
+  const info = await pInfo;
+  if (state.sym !== sym) return;
+  state.info = info;
+  renderQuote(); renderFacts();
+}
+
+function renderQuote() {
+  const { info, px } = state, c = px.close, n = c.length;
+  const name = info?.name && info.name.toUpperCase() !== state.sym.toUpperCase() ? info.name : state.sym.toUpperCase();
+  $("#qname").textContent = name; $("#qname").classList.remove("sk");
+  $("#qex").textContent = [info?.exchange, info?.currency].filter(Boolean).join(" · ");
+  $("#qex").classList.toggle("hidden", !$("#qex").textContent);
+  if (info?.sector) { $("#qsector").textContent = info.sector; $("#qsector").classList.remove("hidden"); }
+  const last = info?.price ?? c[n - 1], prev = info?.price && info?.previous_close ? info.previous_close : c[n - 2];
+  const ch = last - prev, chp = ch / prev;
+  $("#qprice").innerHTML = `${priceFmt(last)}<small>${esc(info?.currency || "")}</small>`;
+  const dec = Math.abs(last) >= 10000 ? 0 : Math.abs(last) >= 1 ? 2 : 4;
+  $("#qchg").innerHTML = `<span class="${cls(ch)}">${ch > 0 ? "+" : ""}${fmt(ch, dec)} (${pct(chp, 2, true)})</span>`;
+  $("#qdate").textContent = `Senaste handelsdag · ${dlong(px.dates[n - 1])}`;
+}
+
+function renderReturns() {
+  const { dates, close } = state.px, n = close.length, last = close[n - 1];
+  const r = [["1 dag", -1], ["1 mån", 1], ["3 mån", 3], ["i år", "ytd"], ["1 år", 12], ["5 år", 60], ["Max", null]].map(([l, m]) => {
+    let i;
+    if (m === -1) i = n - 2;
+    else { const from = cutoff(dates[n - 1], m); i = m == null ? 0 : idxFrom(dates, from) - (m === "ytd" ? 1 : 0); }
+    const ok = i >= 0 && (m == null || m === -1 || dates[0] <= cutoff(dates[n - 1], m));
+    const v = ok ? last / close[Math.max(i, 0)] - 1 : null;
+    return `<div><div class="l">${l}</div><div class="v ${cls(v)}">${pct(v, 1, true)}</div></div>`;
+  });
+  $("#qret").innerHTML = r.join("");
+}
+
+function renderPriceChart() {
+  const { dates, close } = state.px, n = dates.length;
+  const rng = RANGES.find(r => r[0] === state.range)[1];
+  const i0 = idxFrom(dates, cutoff(dates[n - 1], rng));
+  const d = dates.slice(i0), c = close.slice(i0);
+  const el = $("#pricechart");
+  const up = c[c.length - 1] >= c[0], col = up ? "#22c55e" : "#f0505a";
+  if (state.cmp.length) {
+    // Jämförelseläge: allt räknas om till procentuell förändring från periodens början
+    const base = c[0];
+    const series = [{ name: state.sym.toUpperCase(), color: PALETTE[0], values: c.map(v => v / base - 1), width: 2 }];
+    state.cmp.forEach((s, k) => {
+      const o = state.cmpData[s]; if (!o) return;
+      const map = new Map(o.dates.map((dt, j) => [dt, o.close[j]]));
+      let lastv = null, b = null;
+      const vals = d.map(dt => { const v = map.get(dt); if (v != null) lastv = v; if (b == null && lastv != null) b = lastv; return lastv == null ? null : lastv / b - 1; });
+      series.push({ name: s.toUpperCase(), color: PALETTE[(k + 1) % PALETTE.length], values: vals, width: 1.6 });
+    });
+    drawChart(el, { dates: d, series, yfmt: (v) => pct(v, 0, true), tipfmt: (v) => pct(v, 1, true), zero: true, legend: true });
+    $("#logbtn").disabled = true;
+  } else {
+    const series = [{ name: "Kurs", color: col, values: c, area: true, width: 1.8 }];
+    [[50, "#f5b041"], [200, "#c084fc"]].forEach(([w, color]) => {
+      if (state.ma.has(w)) series.push({ name: `MA ${w}`, color, values: sma(close, w).slice(i0), width: 1.2 });
+    });
+    drawChart(el, { dates: d, series, log: state.log, legend: false });
+    $("#logbtn").disabled = false;
+  }
+  // Statistik för perioden
+  let peak = c[0], mdd = 0, s1 = 0, s2 = 0;
+  for (let i = 1; i < c.length; i++) { peak = Math.max(peak, c[i]); mdd = Math.min(mdd, c[i] / peak - 1); const r = Math.log(c[i] / c[i - 1]); s1 += r; s2 += r * r; }
+  const m = c.length - 1, vol = m > 1 ? Math.sqrt((s2 - s1 * s1 / m) / (m - 1) * 252) : null;
+  const ret = c[c.length - 1] / c[0] - 1;
+  $("#pstats").innerHTML = `<span>Perioden <b class="${cls(ret)}">${pct(ret, 1, true)}</b></span><span>Högst <b>${priceFmt(Math.max(...c))}</b></span><span>Lägst <b>${priceFmt(Math.min(...c))}</b></span><span>Volatilitet <b>${pct(vol, 0)}</b> per år</span><span>Största nedgång <b class="down">${pct(mdd, 1)}</b></span>`;
+}
+
+function renderFacts() {
+  const i = state.info || {}, cur = i.currency || "";
+  $("#fcur").textContent = cur ? `Valuta: ${cur}` : "";
+  const F = [
+    ["Börsvärde", big(i.market_cap, "")], ["P/E", fmt(i.pe, 1)],
+    ["P/E framåt", fmt(i.forward_pe, 1)], ["P/B", fmt(i.price_to_book, 1)],
+    ["Direktavkastning", i.dividend_yield != null ? pct(i.dividend_yield, 2) : "–"], ["Beta", fmt(i.beta, 2)],
+    ["Vinstmarginal", pct(i.profit_margin, 1)], ["Intäktstillväxt", pct(i.revenue_growth, 1, true)],
+    ["Sektor", esc(i.sector || "–")], ["Bransch", esc(i.industry || "–")],
+    ["Land", esc(i.country || "–")], ["Anställda", i.employees ? fmt(i.employees, 0) : "–"],
+  ];
+  $("#facts").innerHTML = F.map(([l, v]) => `<div title="${l}: ${String(v).replace(/<[^>]+>/g, "")}"><div class="l">${l}</div><div class="v">${v}</div></div>`).join("");
+  // 52 veckor
+  const { dates, close } = state.px, n = close.length, i0 = idxFrom(dates, cutoff(dates[n - 1], 12));
+  const yr = close.slice(i0), lo = i.low_52w ?? Math.min(...yr), hi = i.high_52w ?? Math.max(...yr), last = i.price ?? close[n - 1];
+  const pos = hi > lo ? Math.max(0, Math.min(1, (last - lo) / (hi - lo))) : 0.5;
+  $("#r52").innerHTML = `<div class="l" style="font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.04em">52 veckor</div><div class="bar"><div class="dot" style="left:${pos * 100}%"></div></div><div class="ends"><span>${priceFmt(lo)}</span><span>${pct(last / hi - 1, 1)} från toppen</span><span>${priceFmt(hi)}</span></div>`;
+  $("#about").innerHTML = i.summary ? `${esc(i.summary)}<div class="src">${state.sym.toLowerCase().startsWith("synthetic") ? "Ingen riktig aktie" : "Beskrivning från Yahoo Finance"}${/^https?:\/\//.test(i.website || "") ? ` · <a href="${esc(i.website)}" target="_blank" rel="noopener">${esc(i.website.replace(/^https?:\/\/(www\.)?/, ""))}</a>` : ""}</div>` : "";
+}
+
+async function addCompare(sym) {
+  sym = sym.toUpperCase();
+  if (!state.px || sym === state.sym.toUpperCase() || state.cmp.includes(sym) || state.cmp.length >= 5) return;
+  state.cmp.push(sym); renderCmpChips();
+  try { state.cmpData[sym] = await api(`/api/prices/${encodeURIComponent(sym)}`); }
+  catch (e) { state.cmp = state.cmp.filter(s => s !== sym); renderCmpChips(); alertCmp(`${sym}: ${e.message}`); return; }
+  renderPriceChart();
+}
+function alertCmp(msg) { $("#pstats").innerHTML = `<span class="down">${esc(msg)}</span>`; }
+function renderCmpChips() {
+  $("#cmpchips").innerHTML = state.cmp.map((s, k) => `<span class="cchip" style="--c:${PALETTE[(k + 1) % PALETTE.length]}">${esc(s)}<button aria-label="Ta bort ${esc(s)}" data-rm="${esc(s)}">×</button></span>`).join("");
+}
+$("#cmpchips").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-rm]"); if (!b) return;
+  state.cmp = state.cmp.filter(s => s !== b.dataset.rm); renderCmpChips(); renderPriceChart();
+});
+
+$("#ranges").innerHTML = RANGES.map(([l]) => `<button data-r="${l}" class="${l === state.range ? "on" : ""}">${l}</button>`).join("");
+$("#ranges").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-r]"); if (!b || !state.px) return;
+  state.range = b.dataset.r; $$("#ranges button").forEach(x => x.classList.toggle("on", x === b)); renderPriceChart();
+});
+$$("[data-ma]").forEach(b => b.onclick = () => { const w = +b.dataset.ma; state.ma.has(w) ? state.ma.delete(w) : state.ma.add(w); b.classList.toggle("on"); state.px && renderPriceChart(); });
+$("#logbtn").onclick = () => { state.log = !state.log; $("#logbtn").classList.toggle("on", state.log); state.px && renderPriceChart(); };
+$("#quick").innerHTML = QUICK.map(([s, l]) => `<button class="chip" data-s="${esc(s)}">${esc(l)}</button>`).join("");
+$("#quick").addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (b) { state.cmp = []; renderCmpChips(); loadStock(b.dataset.s); } });
+setupSearch($("#mainsearch"), (s) => { state.cmp = []; renderCmpChips(); loadStock(s); window.scrollTo({ top: 0, behavior: "smooth" }); });
+setupSearch($("#cmpsearch"), addCompare);
+document.addEventListener("keydown", (e) => { if (e.key === "/" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); $("#mainsearch input").focus(); } });
+
+/* =====================================================================
+   Strategilabb
+   ===================================================================== */
+let STRATS = [], REPORT = null, SESSION = null, sortKey = "oos", sortDir = -1;
+const FAMCOL = ["#e7ebf1", "#4f8cff", "#34d399", "#f472b6", "#f5b041", "#22d3ee", "#c084fc", "#fb7185"];
+
 $("#run").onclick = async () => {
-  const btn = $("#run"); btn.disabled = true;
-  $("#rstatus").textContent = "Kör… hämtar data, testar alla varianter och kör Monte Carlo. Det kan ta en minut.";
+  const btn = $("#run"), sym = state.sym; btn.disabled = true;
+  $("#rstatus").className = "status";
+  $("#rstatus").innerHTML = `<span class="spin"></span>Testar 73 varianter på ${esc(sym.toUpperCase())}: hämtar data, kör walk-forward och Monte Carlo…`;
   try {
     REPORT = await api("/api/research", {
-      source: $("#source").value.trim(), start: $("#start").value.trim(),
+      source: sym, start: $("#start").value.trim(),
       commission_bps: +$("#comm").value, slippage_bps: +$("#slip").value, n_permutations: +$("#perms").value,
     });
-    $("#rstatus").textContent = `Klart på ${num(REPORT.runtime_seconds, 1)} s. Rapporten sparades som reports/${REPORT.id}.json`;
+    if (state.sym !== sym) return;
+    $("#rstatus").textContent = `Klart på ${fmt(REPORT.runtime_seconds, 1)} s.`;
     renderReport();
-  } catch (e) { $("#rstatus").textContent = "Fel: " + e.message; }
-  btn.disabled = false;
+  } catch (e) { $("#rstatus").className = "status err"; $("#rstatus").textContent = "Fel: " + e.message; }
+  finally { btn.disabled = false; }
 };
 
 function renderReport() {
@@ -204,13 +719,14 @@ function renderReport() {
   $("#results").classList.remove("hidden");
   $("#kpis").innerHTML = [
     [s.n_variants, "testade varianter"],
-    [s.n_passed, "klarade alla krav"],
-    [`${num(sb.best_in_sample.in_sample_sharpe)} → ${num(sb.best_in_sample.out_of_sample_sharpe)}`, "bästa i efterhand: Sharpe träning → test"],
-    [num(sb.expected_max_sharpe_by_luck), `väntad bästa Sharpe av ren tur (${sb.n_trials} försök)`],
-    [num(r.benchmark.out_of_sample.sharpe), "köp och behåll, Sharpe på testdata"],
-    [`${r.data.start.slice(0, 4)}–${r.data.end.slice(0, 4)}`, `${esc(r.source)}, testdata från ${r.data.split_date}`],
+    [`<span class="${s.n_passed ? "ok" : ""}">${s.n_passed}</span>`, "klarade alla fem krav"],
+    [`${fmt(sb.best_in_sample.in_sample_sharpe)} → ${fmt(sb.best_in_sample.out_of_sample_sharpe)}`, "bästa i efterhand: Sharpe träning → test"],
+    [fmt(sb.expected_max_sharpe_by_luck), `väntad bästa Sharpe av ren tur (${sb.n_trials} försök)`],
+    [fmt(r.benchmark.out_of_sample.sharpe), "köp och behåll: Sharpe på testdata"],
+    [`${r.data.start.slice(0, 4)}–${r.data.end.slice(0, 4)}`, `testdata från ${r.data.split_date}`],
   ].map(([v, l]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
   $("#verdict").textContent = s.verdict;
+  $("#verdict").classList.toggle("pass", s.n_passed > 0);
 
   const total = s.n_variants || 1;
   $("#funnel").innerHTML = [{ label: "Testade", remaining: s.n_variants }, ...s.funnel].map(f =>
@@ -219,27 +735,29 @@ function renderReport() {
   const names = Object.keys(r.curves);
   if (names.length) {
     const dates = r.curves[names[0]][0];
-    const series = Object.fromEntries(names.map(n => [n, r.curves[n][1]]));
-    lineChart($("#wfchart"), dates, series, { log: true });
+    drawChart($("#wfchart"), {
+      dates, log: true, legend: true, yfmt: (v) => v >= 100 ? fmt(v, 0) : fmt(v, v < 10 ? 2 : 1), tipfmt: (v) => fmt(v, 2) + "x",
+      series: names.map((n, k) => ({ name: n, color: FAMCOL[k % FAMCOL.length], values: r.curves[n][1], width: k === 0 ? 2 : 1.3 })),
+    });
   }
 
-  $("#famtable").innerHTML = `<tr><th>Strategi</th><th class="num">Varianter</th><th class="num">Sharpe</th><th class="num">Årlig avk.</th><th class="num">Max nedgång</th><th class="num">Köp och behåll Sharpe</th><th>Slår köp och behåll</th><th class="num">Godkända varianter</th></tr>` +
-    r.families.map(f => `<tr><td title="${esc(f.description)}">${esc(f.name)}</td><td class="num">${f.n_variants}</td><td class="num">${num(f.walk_forward.sharpe)}</td><td class="num">${pct(f.walk_forward.cagr)}</td><td class="num neg">${pct(f.walk_forward.max_drawdown)}</td><td class="num">${num(f.buy_hold_same_period.sharpe)}</td><td class="${f.beats_buy_hold ? "ok" : "no"}">${f.beats_buy_hold ? "Ja" : "Nej"}</td><td class="num">${f.passed_variants}</td></tr>`).join("");
+  $("#famtable").innerHTML = `<tr><th>Strategi</th><th class="num">Varianter</th><th class="num">Sharpe</th><th class="num">Årlig avk.</th><th class="num">Max nedgång</th><th class="num">Köp och behåll</th><th>Slår köp och behåll</th><th class="num">Godkända</th></tr>` +
+    r.families.map(f => `<tr><td title="${esc(f.description)}">${esc(f.name)}</td><td class="num">${f.n_variants}</td><td class="num">${fmt(f.walk_forward.sharpe)}</td><td class="num ${cls(f.walk_forward.cagr)}">${pct(f.walk_forward.cagr)}</td><td class="num down">${pct(f.walk_forward.max_drawdown)}</td><td class="num">${fmt(f.buy_hold_same_period.sharpe)}</td><td class="${f.beats_buy_hold ? "ok" : "no"}">${f.beats_buy_hold ? "Ja" : "Nej"}</td><td class="num">${f.passed_variants}</td></tr>`).join("");
   renderVariants();
 }
 
 const gateIcon = (g) => g === true ? '<span class="ok">✓</span>' : g === false ? '<span class="no">✗</span>' : '<span class="na">–</span>';
 const COLS = [
   ["id", "Variant", v => `<code>${esc(v.id)}</code>`, v => v.id],
-  ["is", "Sharpe träning", v => num(v.in_sample.sharpe), v => v.in_sample.sharpe, 1],
-  ["oos", "Sharpe test", v => num(v.out_of_sample.sharpe), v => v.out_of_sample.sharpe, 1],
-  ["cagr", "Årlig avk. test", v => pct(v.out_of_sample.cagr), v => v.out_of_sample.cagr, 1],
-  ["dd", "Max nedgång test", v => pct(v.out_of_sample.max_drawdown), v => v.out_of_sample.max_drawdown, 1],
-  ["dsr", "Deflated Sharpe", v => num(v.dsr, 3), v => v.dsr, 1],
+  ["is", "Sharpe träning", v => fmt(v.in_sample.sharpe), v => v.in_sample.sharpe, 1],
+  ["oos", "Sharpe test", v => fmt(v.out_of_sample.sharpe), v => v.out_of_sample.sharpe, 1],
+  ["cagr", "Årlig avk. test", v => `<span class="${cls(v.out_of_sample.cagr)}">${pct(v.out_of_sample.cagr)}</span>`, v => v.out_of_sample.cagr, 1],
+  ["dd", "Max nedgång", v => pct(v.out_of_sample.max_drawdown), v => v.out_of_sample.max_drawdown, 1],
+  ["dsr", "Deflated Sharpe", v => fmt(v.dsr, 3), v => v.dsr, 1],
   ["trades", "Affärer", v => v.trades, v => v.trades, 1],
-  ["p", "p-värde", v => v.p_value == null ? "–" : num(v.p_value, 3), v => v.p_value ?? 2, 1],
+  ["p", "p-värde", v => v.p_value == null ? "–" : fmt(v.p_value, 3), v => v.p_value ?? 2, 1],
   ["gates", "Krav 1–5", v => ["oos", "dsr", "trades", "permutation", "bootstrap"].map(g => gateIcon(v.gates[g])).join(" "), v => +v.passed],
-  ["demo", "", v => `<button class="ghost" style="padding:2px 8px" data-demo="${esc(v.id)}">Demohandla</button>`, null],
+  ["demo", "", v => `<button class="btn ghost sm" data-demo="${esc(v.id)}">Demohandla</button>`, null],
 ];
 function renderVariants() {
   let rows = REPORT.variants.slice();
@@ -257,59 +775,72 @@ $("#vartable").onclick = (e) => {
   if (b) {
     const v = REPORT.variants.find(x => x.id === b.dataset.demo);
     $("#pstrat").value = v.strategy; renderParamInputs(v.params);
-    $("#pstrat").scrollIntoView({ behavior: "smooth", block: "center" });
+    $("#paper").scrollIntoView({ behavior: "smooth", block: "start" });
   }
 };
 
-// ---------- Demohandel ----------
+/* =====================================================================
+   Demohandel
+   ===================================================================== */
 function renderParamInputs(values) {
-  const s = STRATS.find(x => x.key === $("#pstrat").value);
+  const s = STRATS.find(x => x.key === $("#pstrat").value); if (!s) return;
   $("#pparams").innerHTML = Object.entries(s.grid).map(([k, opts]) =>
-    `<label>${esc(k)}<select data-param="${esc(k)}">${opts.map(o => `<option ${values && values[k] == o ? "selected" : ""}>${o}</option>`).join("")}</select></label>`).join("");
+    `<label class="f">${esc(k)}<select class="in" data-param="${esc(k)}">${opts.map(o => `<option ${values && values[k] == o ? "selected" : ""}>${o}</option>`).join("")}</select></label>`).join("");
 }
 $("#pstrat").onchange = () => renderParamInputs();
 
-function pBody() {
-  const params = {};
-  document.querySelectorAll("#pparams [data-param]").forEach(el => params[el.dataset.param] = Number(el.value));
-  return {
-    source: $("#source").value.trim(), start: $("#start").value.trim(),
-    strategy: $("#pstrat").value, params, start_date: $("#pdate").value.trim() || null,
-    capital: +$("#pcap").value, commission_bps: +$("#comm").value, slippage_bps: +$("#slip").value,
-  };
-}
 $("#pstart").onclick = async () => {
-  $("#pstatus").textContent = "Startar…";
-  try { SESSION = await api("/api/paper", pBody()); renderPaper(); $("#pstatus").textContent = ""; }
-  catch (e) { $("#pstatus").textContent = "Fel: " + e.message; }
+  const params = {};
+  $$("#pparams [data-param]").forEach(el => params[el.dataset.param] = Number(el.value));
+  $("#pstatus").className = "status"; $("#pstatus").innerHTML = '<span class="spin"></span>Startar…';
+  try {
+    SESSION = await api("/api/paper", {
+      source: state.sym, start: $("#start").value.trim(), strategy: $("#pstrat").value, params,
+      start_date: $("#pdate").value.trim() || null, capital: +$("#pcap").value,
+      commission_bps: +$("#comm").value, slippage_bps: +$("#slip").value,
+    });
+    renderPaper(); $("#pstatus").textContent = "";
+  } catch (e) { $("#pstatus").className = "status err"; $("#pstatus").textContent = "Fel: " + e.message; }
 };
-document.querySelectorAll("[data-step]").forEach(b => b.onclick = async () => {
+$$("[data-step]").forEach(b => b.onclick = async () => {
   try { SESSION = await api(`/api/paper/${SESSION.id}/step`, { days: +b.dataset.step }); renderPaper(); }
-  catch (e) { $("#pstatus").textContent = "Fel: " + e.message; }
+  catch (e) { $("#pstatus").className = "status err"; $("#pstatus").textContent = "Fel: " + e.message; }
 });
 function renderPaper() {
   const s = SESSION;
-  $("#paper").classList.remove("hidden");
-  document.querySelectorAll("[data-step]").forEach(b => b.disabled = s.done);
+  $("#paperout").classList.remove("hidden");
+  $$("[data-step]").forEach(b => b.disabled = s.done);
   const diff = s.return_pct - s.buy_hold_return_pct;
   $("#pkpis").innerHTML = [
-    [s.date, s.done ? "slut på data" : `dag i simuleringen (start ${s.start_date})`],
+    [dlong(s.date), s.done ? "slut på data" : `dag i simuleringen (start ${s.start_date})`],
     [kr(s.equity), "kontots värde"],
-    [`<span class="${s.return_pct >= 0 ? "pos" : "neg"}">${num(s.return_pct, 1)} %</span>`, "avkastning sedan start"],
-    [`<span class="${diff >= 0 ? "pos" : "neg"}">${diff >= 0 ? "+" : ""}${num(diff, 1)} p.e.</span>`, `mot köp och behåll (${num(s.buy_hold_return_pct, 1)} %)`],
-    [s.signal, `${num(s.shares, s.shares % 1 ? 2 : 0)} aktier à ${num(s.price)}`],
+    [`<span class="${cls(s.return_pct)}">${s.return_pct > 0 ? "+" : ""}${fmt(s.return_pct, 1)} %</span>`, "avkastning sedan start"],
+    [`<span class="${cls(diff)}">${diff >= 0 ? "+" : ""}${fmt(diff, 1)} p.e.</span>`, `mot köp och behåll (${fmt(s.buy_hold_return_pct, 1)} %)`],
+    [esc(s.signal), `${fmt(s.shares, whole(s.shares) ? 0 : 2)} aktier à ${priceFmt(s.price)}`],
     [kr(s.paid_costs), `courtage + slippage, ${s.n_orders} order`],
   ].map(([v, l]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
-  lineChart($("#pchart"), s.history.dates, { "Köp och behåll": s.history.buy_hold, [s.strategy_name]: s.history.equity }, { height: 220 });
+  drawChart($("#pchart"), {
+    dates: s.history.dates, legend: true, yfmt: (v) => big(v), tipfmt: kr,
+    series: [
+      { name: "Köp och behåll", color: "#8a94a5", values: s.history.buy_hold, width: 1.4 },
+      { name: s.strategy_name, color: "#4f8cff", values: s.history.equity, width: 2, area: true },
+    ],
+  });
   $("#orders").innerHTML = `<tr><th>Datum</th><th>Order</th><th class="num">Antal</th><th class="num">Pris</th><th class="num">Courtage</th></tr>` +
-    (s.orders.length ? s.orders.map(o => `<tr><td>${o.date}</td><td class="${o.side === "KÖP" ? "ok" : "no"}">${o.side}</td><td class="num">${num(o.qty, o.qty % 1 ? 2 : 0)}</td><td class="num">${num(o.price)}</td><td class="num">${num(o.fee)}</td></tr>`).join("")
+    (s.orders.length ? s.orders.map(o => `<tr><td>${o.date}</td><td class="${o.side === "KÖP" ? "ok" : "no"}">${esc(o.side)}</td><td class="num">${fmt(o.qty, whole(o.qty) ? 0 : 2)}</td><td class="num">${priceFmt(o.price)}</td><td class="num">${fmt(o.fee)}</td></tr>`).join("")
       : `<tr><td colspan="5" class="na">Inga order ännu</td></tr>`);
 }
 
+/* ===================================================================== */
 (async () => {
-  STRATS = await api("/api/strategies");
-  $("#pstrat").innerHTML = STRATS.map(s => `<option value="${s.key}">${esc(s.name)}</option>`).join("");
-  renderParamInputs();
+  api("/api/health").then(h => $("#ver").textContent = "v" + h.version).catch(() => {});
+  const t = new URLSearchParams(location.search).get("t") || "NVDA";
+  loadStock(t, { push: false });
+  try {
+    STRATS = await api("/api/strategies");
+    $("#pstrat").innerHTML = STRATS.map(s => `<option value="${s.key}">${esc(s.name)}</option>`).join("");
+    renderParamInputs();
+  } catch { /* strategilistan laddas om vid nästa besök */ }
 })();
 </script>
 </body>
