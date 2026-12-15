@@ -269,6 +269,7 @@
     <aside class="panel">
       <div class="head" style="margin-bottom:12px"><h2>Nyckeltal</h2><span class="muted" style="font-size:12px" id="fcur"></span></div>
       <div class="facts" id="facts"></div>
+      <p class="note hidden" id="fnote"></p>
       <div class="range52" id="r52"></div>
       <div class="about" id="about"></div>
     </aside>
@@ -553,7 +554,7 @@ async function loadStock(sym, { push = true } = {}) {
   $("#qerr").classList.add("hidden"); $("#qret").innerHTML = "";
   $("#pricechart").innerHTML = '<div class="sk" style="height:100%"></div>'; $("#pstats").innerHTML = "";
   $("#facts").innerHTML = Array.from({ length: 10 }, () => '<div><div class="l sk">nyckeltal</div><div class="v sk">000</div></div>').join("");
-  $("#r52").innerHTML = ""; $("#about").innerHTML = "";
+  $("#r52").innerHTML = ""; $("#about").innerHTML = ""; $("#fnote").classList.add("hidden");
   ["#labsym", "#papersym"].forEach(s => $(s).textContent = sym.toUpperCase());
   $("#results").classList.add("hidden"); $("#rstatus").textContent = ""; $("#paperout").classList.add("hidden"); $("#pstatus").textContent = "";
   $$("[data-step]").forEach(b => b.disabled = true);
@@ -653,6 +654,9 @@ function renderFacts() {
     ["Sektor", esc(i.sector || "–")], ["Bransch", esc(i.industry || "–")],
     ["Land", esc(i.country || "–")], ["Anställda", i.employees ? fmt(i.employees, 0) : "–"],
   ];
+  const note = i.source === "partial" ? "Yahoo Finance lämnade inte ut alla nyckeltal till servern just nu, så en del fält saknas. Kursgrafen och strategitesterna påverkas inte."
+    : i.source === "none" ? "Yahoo Finance svarade inte med bolagsfakta just nu. Kursgrafen och strategitesterna påverkas inte. Prova igen om en stund." : "";
+  $("#fnote").textContent = note; $("#fnote").classList.toggle("hidden", !note);
   $("#facts").innerHTML = F.map(([l, v]) => `<div title="${l}: ${String(v).replace(/<[^>]+>/g, "")}"><div class="l">${l}</div><div class="v">${v}</div></div>`).join("");
   // 52 veckor
   const { dates, close } = state.px, n = close.length, i0 = idxFrom(dates, cutoff(dates[n - 1], 12));

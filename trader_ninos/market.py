@@ -112,14 +112,69 @@ def _num(x) -> float | None:
     return v if math.isfinite(v) else None
 
 
+def _short_error(where: str, exc: Exception) -> str:
+    return f"{where}: {type(exc).__name__}: {exc}"[:200]
+
+
+def _fallback_info(yf, ticker: str, errors: list[str]) -> dict:
+    """Reservväg när Yahoos bolagsfakta (quoteSummary) är blockerade.
+
+    Kursdatans metadata och sökningen går via andra adresser hos Yahoo, som ofta
+    fungerar även när bolagsfakta inte gör det. Då får vi åtminstone namn, börs,
+    valuta, sektor, bransch och 52-veckorsspann.
+    """
+    meta, match = {}, {}
+    try:
+        t = yf.Ticker(ticker)
+        t.history(period="5d")
+        meta = t.history_metadata or {}
+    except Exception as exc:
+        errors.append(_short_error("kursmetadata", exc))
+    try:
+        quotes = yf.Search(ticker, max_results=5, news_count=0).quotes
+        match = next((q for q in quotes if str(q.get("symbol", "")).upper() == ticker.upper()), {})
+    except Exception as exc:
+        errors.append(_short_error("sök", exc))
+    return {
+        "longName": meta.get("longName") or match.get("longname"),
+        "shortName": meta.get("shortName") or match.get("shortname"),
+        "fullExchangeName": meta.get("fullExchangeName") or match.get("exchDisp") or meta.get("exchangeName"),
+        "currency": meta.get("currency"),
+        "quoteType": meta.get("instrumentType") or match.get("quoteType"),
+        "sector": match.get("sectorDisp") or match.get("sector"),
+        "industry": match.get("industryDisp") or match.get("industry"),
+        "regularMarketPrice": meta.get("regularMarketPrice"),
+        "fiftyTwoWeekHigh": meta.get("fiftyTwoWeekHigh"),
+        "fiftyTwoWeekLow": meta.get("fiftyTwoWeekLow"),
+    }
+
+
 def stock_info(ticker: str) -> dict:
-    """Bolagsfakta och nyckeltal. Fält som Yahoo inte har blir None."""
+    """Bolagsfakta och nyckeltal. Fält som Yahoo inte har blir None.
+
+    "source" berättar hur det gick: "full" (alla nyckeltal), "partial" (bara namn,
+    sektor och liknande via reservvägen) eller "none" (Yahoo svarade inte alls).
+    """
     if ticker.lower().startswith("synthetic"):
         return {"symbol": ticker, "name": "Syntetisk testdata", "exchange": "Simulerad", "currency": "",
+                "source": "full", "error": None,
                 "summary": "Påhittade kurser som används för att kontrollera att plattformen fungerar."}
     import yfinance as yf
 
-    info = yf.Ticker(ticker).info or {}
+    errors: list[str] = []
+    try:
+        info = yf.Ticker(ticker).info or {}
+    except Exception as exc:
+        info = {}
+        errors.append(_short_error("bolagsfakta", exc))
+    source = "full"
+    if not (info.get("marketCap") or info.get("sector") or info.get("trailingPE") or info.get("quoteType") in
+            ("ETF", "INDEX", "CRYPTOCURRENCY", "MUTUALFUND")):
+        if info and not errors:
+            errors.append("bolagsfakta: Yahoo svarade utan nyckeltal")
+        info = {**_fallback_info(yf, ticker, errors), **{k: v for k, v in info.items() if v}}
+        source = "partial" if info.get("longName") or info.get("shortName") or info.get("currency") else "none"
+
     price = _num(info.get("currentPrice") or info.get("regularMarketPrice"))
     div_rate = _num(info.get("dividendRate"))
     summary = info.get("longBusinessSummary") or ""
@@ -148,4 +203,6 @@ def stock_info(ticker: str) -> dict:
         "profit_margin": _num(info.get("profitMargins")),
         "revenue_growth": _num(info.get("revenueGrowth")),
         "summary": summary[:600] + ("…" if len(summary) > 600 else ""),
+        "source": source,
+        "error": "; ".join(errors) or None,
     }

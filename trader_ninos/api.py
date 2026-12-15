@@ -134,11 +134,14 @@ def stock(ticker: str):
     if ticker.endswith(".CSV"):
         raise HTTPException(400, "Bolagsfakta finns bara för tickers")
     hit = _info.get(ticker)
-    if hit is None or time.time() - hit[0] > INFO_TTL:
+    # Lyckade svar sparas i 12 timmar, misslyckade bara i 10 minuter så att sidan snart försöker igen
+    ttl = INFO_TTL if hit and hit[1].get("source") == "full" else 600
+    if hit is None or time.time() - hit[0] > ttl:
         try:
             data = market.stock_info(ticker)
-        except Exception:
-            data = {"symbol": ticker, "name": ticker, "summary": ""}  # kursgrafen fungerar ändå
+        except Exception as exc:
+            data = {"symbol": ticker, "name": ticker, "summary": "", "source": "none",
+                    "error": f"{type(exc).__name__}: {exc}"[:200]}  # kursgrafen fungerar ändå
         hit = (time.time(), data)
         _remember(_info, ticker, hit)
     return hit[1]
